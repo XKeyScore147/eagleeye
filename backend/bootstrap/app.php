@@ -1,0 +1,63 @@
+<?php
+
+use App\Support\ApiError;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->statefulApi();
+        $middleware->web(append: [\App\Http\Middleware\HandleInertiaRequests::class]);
+        $middleware->append(\App\Http\Middleware\ApiSecurityHeaders::class);
+        $middleware->alias([
+            'admin.mfa' => \App\Http\Middleware\AdminMfa::class,
+            'admin.can' => \App\Http\Middleware\RequireAdminPermission::class,
+        ]);
+        $middleware->redirectGuestsTo(fn (Request $r) => $r->is('admin', 'admin/*') ? route('admin.login') : route('portal.login'));
+        $middleware->redirectUsersTo(fn (Request $r) => $r->is('admin', 'admin/*') ? '/admin' : '/');
+        $middleware->validateCsrfTokens(except: ['api/v1/webhooks/*']);
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['password', 'password_confirmation', 'code', 'id_number']);
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || ($request->expectsJson() && ! $request->header('X-Inertia')));
+
+        $exceptions->render(function (ValidationException $e, Request $request) {
+            if ($request->is('api/*') || ($request->expectsJson() && ! $request->header('X-Inertia'))) {
+                return response()->json(['error' => ['code' => 'validation_failed', 'message' => 'Check the highlighted fields.', 'details' => ['fields' => $e->errors()]]], 422);
+            }
+        });
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['error' => ['code' => 'unauthenticated', 'message' => 'Sign in to continue.']], 401);
+            }
+        });
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['error' => ['code' => 'rate_limited', 'message' => 'Too many requests. Slow down and try again.', 'details' => ['retry_after_seconds' => (int) ($e->getHeaders()['Retry-After'] ?? 60)]]], 429, $e->getHeaders());
+            }
+        });
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['error' => ['code' => 'not_found', 'message' => 'Not found.']], 404);
+            }
+        });
+        $exceptions->render(function (ApiError $e, Request $request) {
+            if ($request->header('X-Inertia') || (! $request->is('api/*') && ! $request->expectsJson())) {
+                return back()->withErrors(['error' => $e->getMessage()] + array_map(fn ($m) => is_array($m) ? $m[0] : $m, $e->details['fields'] ?? []));
+            }
+
+            return $e->toJsonResponse();
+        });
+    })->create();

@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Http\Controllers\Portal;
+
+use App\Http\Controllers\Api\V1\AuthController as ApiAuth;
+use App\Http\Controllers\Controller;
+use App\Models\RechargeOrder;
+use App\Models\User;
+use App\Models\VerificationRequest;
+use App\Models\WalletLedgerEntry;
+use App\Services\Accounts\ApplicationService;
+use App\Services\Verification\CatalogService;
+use App\Services\Verification\VerificationService;
+use App\Services\Wallet\LedgerPresenter;
+use App\Services\Wallet\WalletService;
+use App\Support\Money;
+use App\Support\Phone;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+
+/** Customer web portal. Pages get initial props here; actions call /api/v1 with the session. */
+class PortalController extends Controller
+{
+    public function __construct(
+        private readonly CatalogService $catalog,
+        private readonly VerificationService $verifications,
+        private readonly WalletService $wallet,
+        private readonly ApplicationService $applications,
+    ) {}
+
+    public function showLogin()
+    {
+        return Inertia::render('Portal/Login');
+    }
+
+    public function login(Request $request)
+    {
+        $data = $request->validate(['identifier' => ['required', 'string'], 'password' => ['required', 'string']]);
+        $field = str_contains($data['identifier'], '@') ? 'email' : 'mobile';
+        $value = $field === 'email' ? mb_strtolower(trim($data['identifier'])) : Phone::normalize($data['identifier']);
+        if (! $value || ! Auth::guard('web')->attempt([$field => $value, 'password' => $data['password']], $request->boolean('remember'))) {
+            throw ValidationException::withMessages(['identifier' => 'The email, mobile or password is incorrect.']);
+        }
+        $request->session()->regenerate();
+
+        return redirect()->intended('/');
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/login');
+    }
+
+    public function home(Request $request)
+    {
+        $user = $request->user();
+        $runs = VerificationRequest::with(['check', 'result', 'version'])->where('user_id', $user->id)->latest('id')->limit(5)->get();
+
+        return Inertia::render('Portal/Home', [
+            'wallet' => $this->wallet->summary($user),
+            'application' => $user->isApproved() ? null : $this->applications->presentForUser($user),
+            'recent_checks' => $user->isApproved() ? $this->catalog->eligibleChecks($user)->filter(fn ($x) => $runs->pluck('verification_check_id')->contains($x['check']->id))->take(4)->map(fn ($x) => $this->catalog->summary($x['check'], $x['price_paise']))->values() : [],
+            'recent_runs' => $runs->map(fn ($r) => $this->verifications->present($r)),
+        ]);
+    }
+
+    public function checks(Request $request)
+    {
+        $user = $request->user();
+
+        return Inertia::render('Portal/Checks', [
+            'checks' => $this->catalog->eligibleChecks($user)->map(fn ($x) => $this->catalog->summary($x['check'], $x['price_paise']))->values(),
+            'approved' => $user->isApproved(),
+            'status_label' => ApplicationService::statusLabel($user->status),
+        ]);
+    }
+
+    public function check(Request $request, string $slug)
+    {
+        ['check' => $check, 'price_paise' => $price] = $this->catalog->resolve($request->user(), $slug);
+
+        return Inertia::render('Portal/RunCheck', [
+            'check' => $this->catalog->detail($check, $price),
+            'wallet' => $this->wallet->summary($request->user()),
+        ]);
+    }
+
+    public function run(Request $request, string $reference)
+    {
+        $run = VerificationRequest::where('user_id', $request->user()->id)->where('reference', $reference)->firstOrFail();
+
+        return Inertia::render('Portal/Result', ['run' => $this->verifications->present($run)]);
+    }
+
+    public function wallet(Request $request)
+    {
+        $user = $request->user();
+
+        return Inertia::render('Portal/Wallet', [
+            'wallet' => $this->wallet->summary($user),
+            'can_recharge' => $user->isApproved(),
+            'status' => $user->status,
+            'recharge' => [
+                'min' => Money::toArray(config('eagleeye.recharge.min_paise')),
+                'max' => Money::toArray(config('eagleeye.recharge.max_paise')),
+                'presets' => array_map(fn ($p) => Money::toArray($p), config('eagleeye.recharge.presets_paise')),
+                'mode' => config('services.razorpay.mode'),
+            ],
+            'transactions' => WalletLedgerEntry::where('user_id', $user->id)->latest('id')->paginate(20)->through(fn ($e) => LedgerPresenter::forCustomer($e)),
+            'recharges' => RechargeOrder::where('user_id', $user->id)->latest('id')->limit(10)->get()->map(fn ($o) => [
+                'id' => $o->id, 'receipt' => strtoupper($o->receipt), 'amount' => Money::toArray((int) $o->amount_paise), 'status' => $o->status,
+                'created_at' => $o->created_at->toIso8601String(), 'paid_at' => $o->paid_at?->toIso8601String(),
+            ]),
+        ]);
+    }
+
+    public function activity(Request $request)
+    {
+        $user = $request->user();
+
+        return Inertia::render('Portal/Activity', [
+            'checks' => $this->catalog->eligibleChecks($user)->map(fn ($x) => ['slug' => $x['check']->slug, 'name' => $x['check']->name])->values(),
+            'retention_days' => config('eagleeye.verification.result_retention_days'),
+        ]);
+    }
+
+    public function account(Request $request)
+    {
+        return Inertia::render('Portal/Account', [
+            'profile' => app(ApiAuth::class)->presentUser($request->user()),
+            'application' => $this->applications->presentForUser($request->user()),
+        ]);
+    }
+
+    public function receipt(Request $request, int $id)
+    {
+        $order = RechargeOrder::where('user_id', $request->user()->id)->where('status', 'paid')->findOrFail($id);
+
+        return Inertia::render('Portal/Receipt', ['receipt' => [
+            'number' => strtoupper($order->receipt), 'name' => $request->user()->name, 'email' => $request->user()->email,
+            'amount' => Money::format((int) $order->amount_paise), 'payment_reference' => $order->razorpay_payment_id,
+            'order_reference' => $order->razorpay_order_id, 'paid_at' => $order->paid_at?->toIso8601String(),
+        ]]);
+    }
+}

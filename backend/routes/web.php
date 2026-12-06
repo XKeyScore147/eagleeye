@@ -1,0 +1,101 @@
+<?php
+
+use App\Http\Controllers\Admin;
+use App\Http\Controllers\Portal\PortalController;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+// ---------------------------------------------------------------- Super admin panel
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::middleware('guest:admin')->group(function () {
+        Route::get('login', [Admin\AuthController::class, 'showLogin'])->name('login');
+        Route::post('login', [Admin\AuthController::class, 'login'])->middleware('throttle:admin-login');
+    });
+
+    Route::middleware('auth:admin')->group(function () {
+        Route::post('logout', [Admin\AuthController::class, 'logout'])->name('logout');
+        Route::get('mfa/setup', [Admin\AuthController::class, 'showSetup'])->name('mfa.setup');
+        Route::post('mfa/setup', [Admin\AuthController::class, 'confirmSetup'])->middleware('throttle:admin-login');
+        Route::get('mfa', [Admin\AuthController::class, 'showChallenge'])->name('mfa.challenge');
+        Route::post('mfa', [Admin\AuthController::class, 'challenge'])->middleware('throttle:admin-login');
+    });
+
+    Route::middleware(['auth:admin', 'admin.mfa'])->group(function () {
+        Route::get('/', Admin\DashboardController::class)->middleware('admin.can:dashboard.view')->name('dashboard');
+
+        Route::middleware('admin.can:applications.review')->group(function () {
+            Route::get('approvals', [Admin\ApprovalController::class, 'index'])->name('approvals.index');
+            Route::get('approvals/id-types', [Admin\ApprovalController::class, 'idTypes'])->name('approvals.id-types');
+            Route::post('approvals/id-types/{idType?}', [Admin\ApprovalController::class, 'saveIdType'])->name('approvals.id-types.save');
+            Route::get('approvals/{user}', [Admin\ApprovalController::class, 'show'])->name('approvals.show');
+        });
+        Route::post('approvals/{user}/decision', [Admin\ApprovalController::class, 'decide'])->middleware('admin.can:applications.review')->name('approvals.decide');
+        Route::get('documents/{document}', [Admin\ApprovalController::class, 'document'])->middleware('admin.can:documents.view')->name('documents.show');
+
+        Route::middleware('admin.can:users.view')->group(function () {
+            Route::get('users', [Admin\UserController::class, 'index'])->name('users.index');
+            Route::get('users/{user}', [Admin\UserController::class, 'show'])->name('users.show');
+        });
+        Route::put('users/{user}/checks/{check}', [Admin\UserController::class, 'saveCheckRule'])->middleware('admin.can:users.pricing')->name('users.check-rule');
+        Route::post('users/{user}/wallet/credits', [Admin\UserController::class, 'addCredit'])->middleware('admin.can:wallet.adjust')->name('users.credit');
+        Route::post('ledger/{entry}/reverse', [Admin\UserController::class, 'reverseCredit'])->middleware('admin.can:wallet.adjust')->name('ledger.reverse');
+
+        Route::middleware('admin.can:checks.manage')->prefix('api-builder')->name('builder.')->group(function () {
+            Route::get('/', [Admin\BuilderController::class, 'index'])->name('index');
+            Route::post('/', [Admin\BuilderController::class, 'store'])->name('store');
+            Route::post('categories/{category?}', [Admin\BuilderController::class, 'saveCategory'])->name('categories.save');
+            Route::get('{check}', [Admin\BuilderController::class, 'edit'])->name('edit');
+            Route::put('{check}', [Admin\BuilderController::class, 'updateDetails'])->name('update');
+            Route::post('{check}/drafts', [Admin\BuilderController::class, 'newDraft'])->name('drafts');
+            Route::post('{check}/toggle', [Admin\BuilderController::class, 'toggle'])->name('toggle');
+            Route::post('{check}/rollback/{version}', [Admin\BuilderController::class, 'rollback'])->name('rollback');
+            Route::post('versions/{version}/import-curl', [Admin\BuilderController::class, 'importCurl'])->name('import');
+            Route::put('versions/{version}', [Admin\BuilderController::class, 'saveDraft'])->name('versions.save');
+            Route::post('versions/{version}/test', [Admin\BuilderController::class, 'test'])->name('versions.test');
+            Route::post('versions/{version}/preview', [Admin\BuilderController::class, 'preview'])->name('versions.preview');
+            Route::post('versions/{version}/publish', [Admin\BuilderController::class, 'publish'])->name('versions.publish');
+        });
+        Route::middleware('admin.can:credentials.manage')->group(function () {
+            Route::get('credentials', [Admin\CredentialController::class, 'index'])->name('credentials.index');
+            Route::post('credentials/{credential?}', [Admin\CredentialController::class, 'save'])->name('credentials.save');
+        });
+
+        Route::middleware('admin.can:verification.view')->group(function () {
+            Route::get('activity', [Admin\ActivityController::class, 'index'])->name('activity.index');
+            Route::get('activity/{run}', [Admin\ActivityController::class, 'show'])->name('activity.show');
+        });
+
+        Route::middleware('admin.can:payments.manage')->prefix('payments')->name('payments.')->group(function () {
+            Route::get('/', [Admin\PaymentController::class, 'index'])->name('index');
+            Route::post('orders/{order}/refund', [Admin\PaymentController::class, 'refund'])->name('refund');
+            Route::post('reviews/{item}/resolve', [Admin\PaymentController::class, 'resolveReview'])->name('reviews.resolve');
+            Route::post('reconcile', [Admin\PaymentController::class, 'reconcile'])->name('reconcile');
+            Route::get('export', [Admin\PaymentController::class, 'export'])->name('export');
+        });
+
+        Route::middleware('admin.can:notifications.manage')->group(function () {
+            Route::get('notifications', [Admin\NotificationController::class, 'index'])->name('notifications.index');
+            Route::post('notifications', [Admin\NotificationController::class, 'save'])->name('notifications.save');
+        });
+        Route::get('audit', [Admin\AuditController::class, 'index'])->middleware('admin.can:audit.view')->name('audit.index');
+    });
+});
+
+// ---------------------------------------------------------------- Customer web portal
+Route::middleware('guest:web')->group(function () {
+    Route::get('login', [PortalController::class, 'showLogin'])->name('portal.login');
+    Route::post('login', [PortalController::class, 'login'])->middleware('throttle:auth');
+});
+Route::get('legal/{page}', fn (string $page) => Inertia::render('Portal/Legal', ['page' => $page]))->whereIn('page', ['terms', 'privacy'])->name('legal');
+
+Route::middleware('auth:web')->group(function () {
+    Route::post('logout', [PortalController::class, 'logout'])->name('portal.logout');
+    Route::get('/', [PortalController::class, 'home'])->name('portal.home');
+    Route::get('checks', [PortalController::class, 'checks'])->name('portal.checks');
+    Route::get('checks/{slug}', [PortalController::class, 'check'])->name('portal.check');
+    Route::get('runs/{reference}', [PortalController::class, 'run'])->name('portal.run');
+    Route::get('wallet', [PortalController::class, 'wallet'])->name('portal.wallet');
+    Route::get('wallet/receipts/{id}', [PortalController::class, 'receipt'])->whereNumber('id')->name('portal.receipt');
+    Route::get('activity', [PortalController::class, 'activity'])->name('portal.activity');
+    Route::get('account', [PortalController::class, 'account'])->name('portal.account');
+});
