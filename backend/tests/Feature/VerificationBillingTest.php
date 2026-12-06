@@ -163,4 +163,19 @@ class VerificationBillingTest extends TestCase
         $this->assertSame(['posted' => 50000, 'reserved' => 0, 'available' => 50000], $this->balances($user));
         $this->assertDatabaseHas('billing_review_items', ['kind' => 'stale_reservation']);
     }
+
+    public function test_portal_session_requests_can_run_checks(): void
+    {
+        // The web portal authenticates with the session cookie (Sanctum stateful), not a bearer token.
+        $user = $this->approvedUser();
+        $before = $this->balances($user);
+
+        $res = $this->actingAs($user, 'web')
+            ->withHeaders(['Origin' => 'http://localhost', 'Referer' => 'http://localhost/checks/pan-verification', 'Idempotency-Key' => 'portal-session-1'])
+            ->postJson('/api/v1/checks/pan-verification/runs', ['inputs' => ['pan' => 'ABCDE1234F'], 'consent_accepted' => true]);
+
+        $res->assertCreated()->assertJsonPath('data.outcome', 'verified');
+        $this->assertSame('web', \App\Models\VerificationRequest::firstWhere('reference', $res->json('data.reference'))->client);
+        $this->assertSame($before['posted'] - 1000, $this->balances($user)['posted']);
+    }
 }

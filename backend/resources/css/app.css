@@ -1,9 +1,66 @@
 @import 'tailwindcss';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../js/**/*.tsx';
 
+/* EagleEye design tokens — dark cyber theme (v1). */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --color-ee-bg: #050a14;
+    --color-ee-surface: #0c1626;
+    --color-ee-raised: #112036;
+    --color-ee-border: #203146;
+    --color-ee-border-strong: #2d4562;
+    --color-ee-cyan: #00e7f0;
+    --color-ee-cyan-dim: #00a9b0;
+    --color-ee-ink: #02161a; /* text on filled cyan */
+    --color-ee-text: #e6f1ff;
+    --color-ee-muted: #9fb3cc;
+    --color-ee-faint: #6f86a3;
+    --color-ee-green: #34d399;
+    --color-ee-amber: #fbbf24;
+    --color-ee-rose: #fb7185;
+
+    --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --radius-ee: 0.375rem;
+}
+
+@layer base {
+    html { color-scheme: dark; }
+    body { @apply bg-ee-bg text-ee-text font-sans; }
+    ::selection { background: rgb(0 231 240 / 0.3); }
+    :focus-visible { outline: 2px solid var(--color-ee-cyan); outline-offset: 2px; }
+    input, select, textarea, button { font: inherit; }
+}
+
+@layer components {
+    /* Angular clipped corner used on the login panel, balance card and featured tiles. */
+    .ee-angle { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
+    .ee-angle-sm { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+    .ee-grid-bg {
+        background-image:
+            linear-gradient(rgb(0 231 240 / 0.04) 1px, transparent 1px),
+            linear-gradient(90deg, rgb(0 231 240 / 0.04) 1px, transparent 1px);
+        background-size: 32px 32px;
+    }
+    .ee-glow { box-shadow: 0 0 0 1px rgb(0 231 240 / 0.35), 0 0 24px -6px rgb(0 231 240 / 0.45); }
+}
+
+/* Scan animation shown only while a verification request is actually in flight. */
+@keyframes ee-scan { 0% { transform: translateY(-100%); } 100% { transform: translateY(100%); } }
+@keyframes ee-arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ee-scan-line { animation: ee-scan 1.4s cubic-bezier(.4,0,.2,1) infinite; }
+.ee-arrive { animation: ee-arrive .28s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+    .ee-scan-line, .ee-arrive { animation: none !important; }
+    * { transition-duration: 0ms !important; scroll-behavior: auto !important; }
 }

@@ -48,12 +48,28 @@ class CheckCatalogSeeder extends Seeder
                 'response_schema' => $def['response'],
                 'outcome_rules' => self::standardRules(),
                 'consent' => $def['consent'],
-                'sample_responses' => $def['samples'] ?? null,
+                'sample_responses' => self::mockSamples($def['request'], $def['fields'][0]['key']),
                 'price_paise_at_publish' => $def['price'],
                 'published_at' => now(),
             ]);
             $check->update(['published_version_id' => $version->id]);
         }
+    }
+
+    /** Builder previews need example responses; take them from the mock provider so they match the fixtures. */
+    public static function mockSamples(array $request, string $inputKey): array
+    {
+        $mock = new \App\Services\Verification\Transport\MockProviderTransport;
+        $out = [];
+        $valid = ['pan' => 'ABCDE1234F', 'din' => '01234567', 'rc' => 'MH12AB1234'][$request['mock_fixture'] ?? ''] ?? 'SAMPLE123';
+        foreach (['success' => $valid, 'no_match' => 'NOMAT00000000', 'failure' => 'ERROR99999200'] as $kind => $value) {
+            $req = $request;
+            $req['body'] = [$inputKey => $value];
+            $res = $mock->send($req, [self::PROVIDER_HOST]);
+            $out[$kind] = ['status' => $res->status, 'body' => $res->json(), 'saved_at' => now()->toIso8601String()];
+        }
+
+        return $out;
     }
 
     public static function standardRules(): array

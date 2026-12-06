@@ -137,7 +137,7 @@ class AuthController extends Controller
         $current = $request->user()->currentAccessToken();
         $currentId = $current && isset($current->id) ? $current->id : null;
         $request->user()->tokens()->when($currentId, fn ($q) => $q->whereKeyNot($currentId))->delete();
-        UserSession::where('user_id', $request->user()->id)->where('token_id', '!=', $currentId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        UserSession::where('user_id', $request->user()->id)->when($currentId, fn ($q) => $q->where('token_id', '!=', $currentId))->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
         return response()->noContent();
     }

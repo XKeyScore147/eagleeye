@@ -1,0 +1,37 @@
+import axios, { AxiosError } from 'axios';
+
+/** Session-authenticated client for /api/v1 (Sanctum stateful cookies + XSRF). */
+export const api = axios.create({
+    baseURL: '/api/v1',
+    withCredentials: true,
+    withXSRFToken: true,
+    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+});
+
+export type ApiErrorBody = { error: { code: string; message: string; details?: Record<string, any> } };
+
+export function apiError(e: unknown): { code: string; message: string; fields: Record<string, string>; details: Record<string, any> } {
+    const err = e as AxiosError<ApiErrorBody>;
+    const body = err.response?.data?.error;
+    if (!body) {
+        if (err.response) return { code: `http_${err.response.status}`, message: 'Something went wrong on our side. Please try again in a moment.', fields: {}, details: {} };
+        return { code: 'network_error', message: 'Could not reach EagleEye. Check your connection and try again.', fields: {}, details: {} };
+    }
+    const fields: Record<string, string> = {};
+    Object.entries((body.details?.fields ?? {}) as Record<string, string[] | string>).forEach(([k, v]) => {
+        fields[k] = Array.isArray(v) ? v[0] : v;
+    });
+    return { code: body.code, message: body.message, fields, details: body.details ?? {} };
+}
+
+export function newIdempotencyKey(prefix = 'web'): string {
+    const rnd = crypto.getRandomValues(new Uint8Array(12));
+    return `${prefix}-${Array.from(rnd, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Admin panel JSON endpoints (session + CSRF). */
+export const adminApi = axios.create({
+    withCredentials: true,
+    withXSRFToken: true,
+    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+});

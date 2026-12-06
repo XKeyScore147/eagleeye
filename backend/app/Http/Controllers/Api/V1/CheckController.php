@@ -48,7 +48,8 @@ class CheckController extends Controller
             'purpose' => ['nullable', 'string', 'max:500'],
         ]);
         $key = (string) ($request->header('Idempotency-Key') ?? $request->input('idempotency_key', ''));
-        $client = str_starts_with((string) $request->user()->currentAccessToken()?->name, 'app:') ? 'app' : 'web';
+        $token = $request->user()->currentAccessToken(); // TransientToken for portal (session) requests
+        $client = $token instanceof \Laravel\Sanctum\PersonalAccessToken && str_starts_with((string) $token->name, 'app:') ? 'app' : 'web';
         $run = $this->verifications->submit($request->user(), $slug, $request->only(['inputs', 'expected_price_paise', 'consent_accepted', 'purpose']), $key, $client);
 
         $replayed = ! $run->wasRecentlyCreated;

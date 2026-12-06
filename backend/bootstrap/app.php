@@ -60,4 +60,23 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return $e->toJsonResponse();
         });
+        // Last resort for the API: keep the documented error envelope and never leak internals.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if (! $request->is('api/*') || $e instanceof ApiError) {
+                return null;
+            }
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                $status = $e->getStatusCode();
+
+                return response()->json(['error' => ['code' => $status === 403 ? 'forbidden' : 'http_'.$status, 'message' => $status === 403 ? 'You do not have access to this.' : ($e->getMessage() ?: 'Request failed.')]], $status, $e->getHeaders());
+            }
+            if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                return response()->json(['error' => ['code' => 'not_found', 'message' => 'Not found.']], 404);
+            }
+            if ($e instanceof \Illuminate\Auth\Access\AuthorizationException) {
+                return response()->json(['error' => ['code' => 'forbidden', 'message' => 'You do not have access to this.']], 403);
+            }
+
+            return response()->json(['error' => ['code' => 'server_error', 'message' => 'Something went wrong on our side. Please try again in a moment.']], 500);
+        });
     })->create();

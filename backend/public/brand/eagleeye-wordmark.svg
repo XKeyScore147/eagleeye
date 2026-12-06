@@ -1,0 +1,5 @@
+<!-- Placeholder wordmark. Replace with the official EagleEye cyber wordmark. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 40" role="img" aria-label="EagleEye">
+  <text x="0" y="29" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="28" letter-spacing="2" fill="#E6F1FF">EAGLE<tspan fill="#00E7F0">EYE</tspan></text>
+  <path d="M0 36 H150 L156 32 H220" stroke="#00E7F0" stroke-width="1.5" fill="none" stroke-opacity=".6"/>
+</svg>

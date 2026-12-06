@@ -22,6 +22,7 @@ class WalletLedgerEntry extends Model
 
     public function source(): MorphTo { return $this->morphTo(); }
     public function admin(): BelongsTo { return $this->belongsTo(Admin::class); }
+    public function user(): BelongsTo { return $this->belongsTo(User::class); }
     public function reverses(): BelongsTo { return $this->belongsTo(self::class, 'reverses_entry_id'); }
 
     public function signedAmount(): int
