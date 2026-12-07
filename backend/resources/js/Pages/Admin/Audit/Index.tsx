@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { Fragment, useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Button, Card, Input, Mono, Pagination, Select, Table, Td } from '@/Components/ui';
+import { Button, Card, Input, Mono, Pagination, Select, Table, Td, FilterPanel } from '@/Components/ui';
 import { formatDate } from '@/lib/format';
 import { Paginated } from '@/types';
 
@@ -14,12 +14,14 @@ export default function Index({ filters, groups, events }: { filters: { group?: 
     return (
         <AdminLayout title="Audit log">
             <Card>
-                <form onSubmit={(e) => { e.preventDefault(); apply(); }} className="mb-4 flex flex-wrap gap-3">
-                    <Select className="w-44" value={f.group ?? ''} onChange={(e) => setF({ ...f, group: e.target.value })} aria-label="Group"><option value="">All areas</option>{groups.map((g) => <option key={g} value={g}>{g}</option>)}</Select>
-                    <Input className="w-56" placeholder="Action contains…" value={f.action ?? ''} onChange={(e) => setF({ ...f, action: e.target.value })} aria-label="Action" />
-                    <Input className="w-32" placeholder="User ID" inputMode="numeric" value={f.user ?? ''} onChange={(e) => setF({ ...f, user: e.target.value })} aria-label="User ID" />
+                <FilterPanel active={Object.values(filters).filter(Boolean).length}>
+                <form onSubmit={(e) => { e.preventDefault(); apply(); }} className="flex flex-wrap gap-3">
+                    <Select className="w-full sm:w-44" value={f.group ?? ''} onChange={(e) => setF({ ...f, group: e.target.value })} aria-label="Group"><option value="">All areas</option>{groups.map((g) => <option key={g} value={g}>{g}</option>)}</Select>
+                    <Input className="w-full sm:w-56" placeholder="Action contains…" value={f.action ?? ''} onChange={(e) => setF({ ...f, action: e.target.value })} aria-label="Action" />
+                    <Input className="w-full sm:w-32" placeholder="User ID" inputMode="numeric" value={f.user ?? ''} onChange={(e) => setF({ ...f, user: e.target.value })} aria-label="User ID" />
                     <Button type="submit">Filter</Button>
                 </form>
+                </FilterPanel>
                 <p className="mb-3 text-xs text-ee-muted">Audit entries are append-only. Context is stored without secrets, OTPs or document contents.</p>
                 <Table head={['When', 'Action', 'Actor', 'Subject', 'User', 'IP']}>
                     {events.data.map((e) => (

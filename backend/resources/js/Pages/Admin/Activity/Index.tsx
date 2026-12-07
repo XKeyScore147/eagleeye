@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Button, Card, Input, OutcomeBadge, Pagination, Select, Table, Td } from '@/Components/ui';
+import { Button, Card, Input, OutcomeBadge, Pagination, Select, Table, Td, FilterPanel } from '@/Components/ui';
 import { formatDate } from '@/lib/format';
 import { Paginated } from '@/types';
 
@@ -15,7 +15,8 @@ export default function Index({ filters, checks, runs }: { filters: Filters; che
     return (
         <AdminLayout title="Activity">
             <Card>
-                <form onSubmit={(e) => { e.preventDefault(); apply(); }} className="mb-4 grid gap-3 md:grid-cols-4 xl:grid-cols-8">
+                <FilterPanel active={Object.values(filters).filter(Boolean).length}>
+                <form onSubmit={(e) => { e.preventDefault(); apply(); }} className="grid gap-3 md:grid-cols-4 xl:grid-cols-8">
                     <Input className="xl:col-span-2" placeholder="User name, email or ID" value={f.user ?? ''} onChange={(e) => set('user', e.target.value)} aria-label="User" />
                     <Select value={f.check ?? ''} onChange={(e) => set('check', e.target.value)} aria-label="Check"><option value="">All checks</option>{checks.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</Select>
                     <Input placeholder="Provider host" value={f.provider ?? ''} onChange={(e) => set('provider', e.target.value)} aria-label="Provider" />
@@ -27,6 +28,7 @@ export default function Index({ filters, checks, runs }: { filters: Filters; che
                     <Input type="date" value={f.to ?? ''} onChange={(e) => set('to', e.target.value)} aria-label="To" />
                     {Object.values(filters).some(Boolean) && <Button type="button" variant="ghost" onClick={() => { setF({}); apply({}); }}>Clear</Button>}
                 </form>
+                </FilterPanel>
                 <Table head={['Reference', 'User', 'Check', 'Outcome', 'Provider', 'Charged', 'When']}>
                     {runs.data.map((r) => (
                         <tr key={r.reference} className="hover:bg-ee-raised/40">

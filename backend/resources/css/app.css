@@ -70,3 +70,20 @@
     .ee-scan-line, .ee-arrive { animation: none !important; }
     * { transition-duration: 0ms !important; scroll-behavior: auto !important; }
 }
+
+/* Admin and portal tables on phones: each row is a card instead of a table you scroll sideways. */
+@media (max-width: 639px) {
+    .ee-stack { overflow-x: visible; }
+    .ee-stack table, .ee-stack tbody, .ee-stack tr, .ee-stack td { display: block; width: 100%; }
+    .ee-stack thead { display: none; }
+    .ee-stack tbody { border: 0; }
+    .ee-stack tr { padding: 0.75rem 0; }
+    .ee-stack td { padding: 0.2rem 0; }
+    .ee-stack td:first-child { padding-bottom: 0.4rem; font-weight: 500; }
+    .ee-stack td[data-label] { display: flex; gap: 1rem; justify-content: space-between; align-items: baseline; text-align: right; }
+    .ee-stack td[data-label]::before { content: attr(data-label); flex-shrink: 0; text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-ee-faint); }
+    .ee-stack td[data-label] > * { min-width: 0; }
+    .ee-stack td:first-child[data-label] { display: block; text-align: left; }
+    .ee-stack td:first-child[data-label]::before { content: none; }
+    .ee-stack td:empty { display: none; }
+}

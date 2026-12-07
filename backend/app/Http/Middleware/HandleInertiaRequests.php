@@ -22,6 +22,11 @@ class HandleInertiaRequests extends Middleware
             'admin' => $admin ? [
                 'id' => $admin->id, 'name' => $admin->name, 'email' => $admin->email, 'role' => $admin->role,
                 'permissions' => $admin->permissions(),
+                // Small counters for the menu, so work waiting is visible from any page.
+                'badges' => fn () => [
+                    'approvals' => $admin->hasPermission('applications.review') ? \App\Models\User::where('status', \App\Models\User::STATUS_PENDING)->count() : 0,
+                    'payments' => $admin->hasPermission('payments.manage') ? \App\Models\BillingReviewItem::where('status', 'open')->count() : 0,
+                ],
             ] : null,
             'user' => $user ? [
                 'id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'status' => $user->status,

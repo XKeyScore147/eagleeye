@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
-import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Loader2, MinusCircle, X, XCircle } from 'lucide-react';
-import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, forwardRef, useEffect, useId, useState } from 'react';
+import { AlertTriangle, Check, ChevronDown, SlidersHorizontal, CheckCircle2, Clock, Copy, Loader2, MinusCircle, X, XCircle } from 'lucide-react';
+import { ButtonHTMLAttributes, Children, InputHTMLAttributes, ReactElement, ReactNode, cloneElement, isValidElement, SelectHTMLAttributes, TextareaHTMLAttributes, forwardRef, useEffect, useId, useState } from 'react';
 
 export function cx(...c: (string | false | null | undefined)[]) {
     return c.filter(Boolean).join(' ');
@@ -20,7 +20,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
             ref={ref}
             disabled={disabled || loading}
             className={cx(
-                'inline-flex items-center justify-center gap-2 rounded-ee transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-ee transition-colors disabled:cursor-not-allowed disabled:opacity-50',
                 size === 'sm' && 'h-8 px-3 text-sm',
                 size === 'md' && 'h-10 px-4 text-sm',
                 size === 'lg' && 'h-12 px-5 text-base',
@@ -257,9 +257,21 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
     );
 }
 
-export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: ReactNode }) {
+export function Table({ head, children, empty, stack = true }: { head: ReactNode[]; children: ReactNode; empty?: ReactNode; stack?: boolean }) {
+    // On phones each row becomes a card: the first cell is its title, the others are "label: value" lines.
+    const rows = Children.map(children, (row) => {
+        if (!stack || !isValidElement<{ children?: ReactNode }>(row) || row.type !== 'tr') return row;
+        let i = 0;
+        const cells = Children.map(row.props.children, (cell) => {
+            if (!isValidElement(cell)) return cell;
+            const label = head[i++];
+            const text = typeof label === 'string' ? label : undefined;
+            return cell.type === 'td' ? cloneElement(cell as ReactElement<Record<string, unknown>>, { 'data-label': text }) : cloneElement(cell as ReactElement<{ label?: string }>, { label: text });
+        });
+        return cloneElement(row, {}, cells);
+    });
     return (
-        <div className="overflow-x-auto">
+        <div className={cx('overflow-x-auto', stack && 'ee-stack')}>
             <table className="w-full text-left text-sm">
                 <thead>
                     <tr className="border-b border-ee-border text-xs uppercase tracking-wider text-ee-faint">
@@ -268,13 +280,29 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
                         ))}
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-ee-border/70">{children}</tbody>
+                <tbody className="divide-y divide-ee-border/70">{rows}</tbody>
             </table>
             {empty}
         </div>
     );
 }
 
-export function Td({ children, className, mono }: { children: ReactNode; className?: string; mono?: boolean }) {
-    return <td className={cx('px-3 py-2.5 align-top', mono && 'font-mono text-xs', className)}>{children}</td>;
+export function Td({ children, className, mono, label }: { children?: ReactNode; className?: string; mono?: boolean; label?: string }) {
+    return <td data-label={label || undefined} className={cx('px-3 py-2.5 align-top', mono && 'font-mono text-xs', className)}>{children}</td>;
+}
+
+/** Filter area for list pages: always visible on larger screens; behind a "Filters" button on phones. */
+export function FilterPanel({ active, children }: { active: number; children: ReactNode }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <div className="mb-4">
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+                className="flex w-full items-center gap-2 rounded-ee border border-ee-border-strong bg-ee-bg px-3 py-2.5 text-sm md:hidden">
+                <SlidersHorizontal className="size-4 text-ee-cyan" aria-hidden />Filters
+                {active > 0 && <span className="rounded-full bg-ee-cyan/15 px-2 font-mono text-xs text-ee-cyan">{active}</span>}
+                <ChevronDown className={cx('ml-auto size-4 transition-transform', open && 'rotate-180')} aria-hidden />
+            </button>
+            <div className={cx('mt-3 md:mt-0 md:block', open ? 'block' : 'hidden')}>{children}</div>
+        </div>
+    );
 }
