@@ -29,7 +29,7 @@
         "max_length": 10,
         "pattern": "^[6-9][0-9]{9}$",
         "pattern_message": "Enter a 10-digit Indian mobile number.",
-        "mask": "last4"
+        "mask": "none"
       },
       {
         "key": "name",
@@ -48,7 +48,7 @@
     "fields": [
       { "key": "name", "path": "$.data.name", "label": "Name on PAN", "format": "title", "mask": "none", "outcomes": ["verified"] },
       { "key": "pan", "path": "$.data.pan_number", "label": "PAN", "format": "uppercase", "mask": "none", "copyable": true, "outcomes": ["verified"] },
-      { "key": "mobile", "path": "$.data.mobile_no", "label": "Mobile number", "format": "text", "mask": "last4", "outcomes": ["verified"] }
+      { "key": "mobile", "path": "$.data.mobile_no", "label": "Mobile number", "format": "text", "mask": "none", "outcomes": ["verified"] }
     ],
     "repeatables": []
   },

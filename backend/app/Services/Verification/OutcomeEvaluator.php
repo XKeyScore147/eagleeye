@@ -39,7 +39,7 @@ class OutcomeEvaluator
             if ($this->matches($json, $rule)) {
                 $outcome = $rule['outcome'] ?? 'failed';
                 if ($outcome === 'failed') {
-                    return $this->failed('provider_error', ['matched_rule' => $i, 'provider_message' => Redactor::payload($this->providerMessage($json))]) + ['matched_rule' => $i];
+                    return $this->failed('provider_error', ['matched_rule' => $i, 'provider_message' => Redactor::secrets($this->providerMessage($json))]) + ['matched_rule' => $i];
                 }
                 if (! in_array($outcome, ['verified', 'no_match'], true)) {
                     break;
@@ -51,8 +51,8 @@ class OutcomeEvaluator
 
         return $this->failed('unrecognized_response', [
             'reason' => 'HTTP 200 body did not match any outcome rule',
-            'paths' => array_slice(array_column(JsonPath::leafPaths(Redactor::payload($json)), 'path'), 0, 40),
-            'redacted_body' => Redactor::payload($json),
+            'paths' => array_slice(array_column(JsonPath::leafPaths(Redactor::secrets($json)), 'path'), 0, 40),
+            'redacted_body' => Redactor::secrets($json),
         ]);
     }
 

@@ -37,13 +37,13 @@ or choose the file. **Download this setup** in the same dialog exports the curre
 
 ```json
 { "path": "$.data.pan_number", "label": "PAN", "section": "Identity",
-  "format": "uppercase", "mask": "first2last2", "copyable": true }
+  "format": "uppercase", "copyable": true }
 ```
 
 Only `path` is required.
 - `format`: text, uppercase, title, date, datetime, boolean, number, currency_rupees,
   currency_paise or list.
-- `mask`: none, last4, first2last2, full or email.
+- `mask` (optional, default none): last4, first2last2, full or email.
 
 If the value is missing or empty in a response, the field is left out of that result.
 
@@ -106,7 +106,7 @@ Providers often answer in more than one shape. EagleEye handles these cases:
   "response_schema": {
     "fields": [
       { "path": "$.data.name", "label": "Name" },
-      { "path": "$.data.pan_number", "label": "PAN", "format": "uppercase", "mask": "first2last2", "copyable": true }
+      { "path": "$.data.pan_number", "label": "PAN", "format": "uppercase", "copyable": true }
     ]
   },
   "outcome_rules": [

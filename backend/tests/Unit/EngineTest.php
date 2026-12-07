@@ -77,6 +77,14 @@ class EngineTest extends TestCase
         $this->assertSame('[redacted:1 chars]', $r['nested']['api_key']);
         $this->assertSame('[redacted:1 chars]', $r['nested']['apiKey']);
 
+        // Admin builder view: secrets hidden, personal data in full.
+        $a = Redactor::secrets(['pan' => 'ABCDE1234F', 'mobile_no' => '9876543210', 'access_token' => 'abc', 'apiKey' => 'z', 'note' => 'Bearer abc.def call 9876543210']);
+        $this->assertSame('ABCDE1234F', $a['pan']);
+        $this->assertSame('9876543210', $a['mobile_no']);
+        $this->assertSame('[redacted:3 chars]', $a['access_token']);
+        $this->assertSame('[redacted:1 chars]', $a['apiKey']);
+        $this->assertSame('Bearer [redacted] call 9876543210', $a['note']);
+
         $this->assertSame('₹1,23,456.05', Money::format(12345605));
         $this->assertSame('-₹10.00', Money::format(-1000));
 

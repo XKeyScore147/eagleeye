@@ -622,7 +622,7 @@ function TestStep({ draft, update, readOnly, defaultEnv, beforeRun, onPaths, onR
                 <div className="grid gap-4 sm:grid-cols-3">
                     <Field label="Source" htmlFor="src"><Select id="src" value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="live">Call the provider</option><option value="paste">Paste a sample response</option></Select></Field>
                     {mode === 'live' && <Field label="Environment" htmlFor="tenv"><Select id="tenv" value={env} onChange={(e) => setEnv(e.target.value)}><option value="mock">Mock fixtures</option><option value="test">Test credentials</option><option value="production">Production credentials</option></Select></Field>}
-                    <Field label="Save response as sample" htmlFor="sa" hint="Secrets and personal data keys are redacted before saving."><Select id="sa" value={saveAs} onChange={(e) => setSaveAs(e.target.value)}><option value="">Don't save</option><option value="success">Verified sample</option><option value="no_match">No Match sample</option><option value="failure">Failure sample</option></Select></Field>
+                    <Field label="Save response as sample" htmlFor="sa" hint="API keys and tokens are hidden before saving."><Select id="sa" value={saveAs} onChange={(e) => setSaveAs(e.target.value)}><option value="">Don't save</option><option value="success">Verified sample</option><option value="no_match">No Match sample</option><option value="failure">Failure sample</option></Select></Field>
                 </div>
                 {env === 'production' && mode === 'live' && <div className="mt-3"><Alert tone="amber">This calls the real provider with production credentials and may cost money. Tests never touch a customer wallet.</Alert></div>}
                 {mode === 'live' && env === 'mock' && <p className="mt-3 text-xs text-ee-muted">Mock tokens: values containing <Mono>NOMAT</Mono>/<Mono>00000000</Mono> → no match · <Mono>ERROR</Mono>/<Mono>99999200</Mono> → 200 provider error · <Mono>FAILS</Mono>/<Mono>99999500</Mono> → HTTP 500 · <Mono>TIMEO</Mono>/<Mono>99999408</Mono> → timeout · <Mono>BADJS</Mono>/<Mono>99999999</Mono> → invalid JSON.</p>}
@@ -684,7 +684,7 @@ function TestStep({ draft, update, readOnly, defaultEnv, beforeRun, onPaths, onR
                     {res.result_preview && (res.result_preview.fields.length > 0 || res.result_preview.rows.length > 0) && <div className="mb-4"><ResultFields fields={res.result_preview.fields} rows={res.result_preview.rows} /></div>}
                     <div className="space-y-2">
                         <JsonBlock title={<>Request sent <span className="text-ee-faint">(secrets masked)</span></>} value={res.request_preview} />
-                        {res.response && <JsonBlock title={<>Response body <span className="text-ee-faint">(redacted)</span></>} value={res.response.body} defaultOpen={JSON.stringify(res.response.body ?? '').length < 6000} />}
+                        {res.response && <JsonBlock title={<>Response body <span className="text-ee-faint">(keys hidden)</span></>} value={res.response.body} defaultOpen={JSON.stringify(res.response.body ?? '').length < 6000} />}
                     </div>
                 </Card>
             )}
@@ -697,7 +697,7 @@ const SETUP_EXAMPLE = `{
   "response_schema": {
     "fields": [
       { "path": "$.data.name", "label": "Name" },
-      { "path": "$.data.pan_number | $.result.pan", "label": "PAN", "format": "uppercase", "mask": "first2last2" }
+      { "path": "$.data.pan_number | $.result.pan", "label": "PAN", "format": "uppercase" }
     ]
   },
   "outcome_rules": [

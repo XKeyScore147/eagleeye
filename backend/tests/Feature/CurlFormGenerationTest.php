@@ -50,7 +50,7 @@ CURL;
         $this->assertSame(['name', 'mobile', 'dob'], $fields->keys()->all());
         $this->assertSame('number_text', $fields['mobile']['type']);
         $this->assertSame('^[6-9][0-9]{9}$', $fields['mobile']['pattern']);
-        $this->assertSame('last4', $fields['mobile']['mask']);
+        $this->assertSame('none', $fields['mobile']['mask']);
         $this->assertSame('Full name', $fields['name']['label']);
         $this->assertSame(['type' => 'date', 'format' => 'd-m-Y'], array_intersect_key($fields['dob'], ['type' => 1, 'format' => 1]));
         $this->assertTrue($fields->every(fn ($f) => $f['required'] === true));

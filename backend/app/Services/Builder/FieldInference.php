@@ -38,7 +38,7 @@ class FieldInference
                 // Bare numbers with no recognisable meaning (limits, page sizes, flags) are settings.
                 return ['kind' => 'constant'];
             }
-            $field = ['type' => 'text', 'label' => $this->humanize($key), 'max_length' => 255, 'mask' => 'first2last2'];
+            $field = ['type' => 'text', 'label' => $this->humanize($key), 'max_length' => 255, 'mask' => 'none'];
         }
 
         return ['kind' => 'field', 'field' => $field + ['required' => true]];
@@ -50,27 +50,27 @@ class FieldInference
             (bool) preg_match('/(^|_)(mobile|phone|msisdn|contact)(_?(no|number|num))?$|^mobile|^phone/', $k) => [
                 'type' => 'number_text', 'label' => 'Mobile number', 'placeholder' => '9876543210',
                 'min_length' => 10, 'max_length' => 10, 'pattern' => '^[6-9][0-9]{9}$',
-                'pattern_message' => 'Enter a 10-digit Indian mobile number.', 'mask' => 'last4',
+                'pattern_message' => 'Enter a 10-digit Indian mobile number.', 'mask' => 'none',
             ],
             (bool) preg_match('/(^|_)pan(_?(no|number|num|id))?$/', $k) => $this->pan(),
             (bool) preg_match('/(^|_)(aadhaa?r|uid)(_?(no|number|num))?$/', $k) => [
                 'type' => 'number_text', 'label' => 'Aadhaar number', 'placeholder' => '123412341234',
                 'min_length' => 12, 'max_length' => 12, 'pattern' => '^[2-9][0-9]{11}$',
-                'pattern_message' => 'Enter a 12-digit Aadhaar number.', 'mask' => 'last4',
+                'pattern_message' => 'Enter a 12-digit Aadhaar number.', 'mask' => 'none',
             ],
             (bool) preg_match('/(^|_)din(_?(no|number|num))?$/', $k) => [
                 'type' => 'number_text', 'label' => 'DIN', 'placeholder' => '01234567',
-                'min_length' => 8, 'max_length' => 8, 'pattern_message' => 'Enter an 8-digit DIN.', 'mask' => 'last4',
+                'min_length' => 8, 'max_length' => 8, 'pattern_message' => 'Enter an 8-digit DIN.', 'mask' => 'none',
             ],
             (bool) preg_match('/(^|_)gst(in)?(_?(no|number|num))?$/', $k) => [
                 'type' => 'text', 'label' => 'GSTIN', 'placeholder' => '27ABCDE1234F1Z5', 'transform' => 'uppercase',
                 'min_length' => 15, 'max_length' => 15, 'pattern' => '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$',
-                'pattern_message' => 'Enter a valid 15-character GSTIN.', 'mask' => 'first2last2',
+                'pattern_message' => 'Enter a valid 15-character GSTIN.', 'mask' => 'none',
             ],
             (bool) preg_match('/(^|_)(rc|vehicle|registration|reg)(_?(no|number|num))?$/', $k) => [
                 'type' => 'text', 'label' => 'Vehicle registration number', 'placeholder' => 'MH12AB1234', 'transform' => 'uppercase',
                 'strip_spaces' => true, 'min_length' => 6, 'max_length' => 12, 'pattern' => '^[A-Z0-9]+$',
-                'pattern_message' => 'Use letters and digits only, without spaces.', 'mask' => 'first2last2',
+                'pattern_message' => 'Use letters and digits only, without spaces.', 'mask' => 'none',
             ],
             (bool) preg_match('/(^|_)ifsc(_?code)?$/', $k) => [
                 'type' => 'text', 'label' => 'IFSC', 'placeholder' => 'HDFC0001234', 'transform' => 'uppercase',
@@ -79,7 +79,7 @@ class FieldInference
             ],
             (bool) preg_match('/(^|_)(account|acc|acct|bank_?account)(_?(no|number|num))?$/', $k) => [
                 'type' => 'number_text', 'label' => 'Bank account number', 'placeholder' => '123456789012',
-                'min_length' => 9, 'max_length' => 18, 'mask' => 'last4',
+                'min_length' => 9, 'max_length' => 18, 'mask' => 'none',
             ],
             (bool) preg_match('/(^|_)e?mail(_?id|_?address)?$/', $k) => $this->email(),
             (bool) preg_match('/(^|_)(dob|date_?of_?birth|birth_?date|birthday)$/', $k) => $this->date('Date of birth', $v),
@@ -90,15 +90,15 @@ class FieldInference
             ],
             (bool) preg_match('/(^|_)(passport)(_?(no|number|num))?$/', $k) => [
                 'type' => 'text', 'label' => 'Passport number', 'placeholder' => 'A1234567', 'transform' => 'uppercase',
-                'min_length' => 8, 'max_length' => 8, 'pattern' => '^[A-Z][0-9]{7}$', 'mask' => 'first2last2',
+                'min_length' => 8, 'max_length' => 8, 'pattern' => '^[A-Z][0-9]{7}$', 'mask' => 'none',
             ],
             (bool) preg_match('/(^|_)(voter_?id|epic)(_?(no|number|num))?$/', $k) => [
                 'type' => 'text', 'label' => 'Voter ID (EPIC) number', 'placeholder' => 'ABC1234567', 'transform' => 'uppercase',
-                'min_length' => 10, 'max_length' => 10, 'pattern' => '^[A-Z]{3}[0-9]{7}$', 'mask' => 'first2last2',
+                'min_length' => 10, 'max_length' => 10, 'pattern' => '^[A-Z]{3}[0-9]{7}$', 'mask' => 'none',
             ],
             (bool) preg_match('/(^|_)(dl|driving_?licen[cs]e)(_?(no|number|num))?$/', $k) => [
                 'type' => 'text', 'label' => 'Driving licence number', 'placeholder' => 'MH1220110012345', 'transform' => 'uppercase',
-                'strip_spaces' => true, 'min_length' => 10, 'max_length' => 20, 'mask' => 'first2last2',
+                'strip_spaces' => true, 'min_length' => 10, 'max_length' => 20, 'mask' => 'none',
             ],
             (bool) preg_match('/(^|_)(cin|llpin)(_?(no|number|num))?$/', $k) => [
                 'type' => 'text', 'label' => strtoupper(preg_replace('/_.*/', '', $k)), 'transform' => 'uppercase',
@@ -121,7 +121,7 @@ class FieldInference
             (bool) preg_match('/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i', $v) => $this->email(),
             (bool) preg_match('/^\d{4}-\d{2}-\d{2}$|^\d{2}[-\/]\d{2}[-\/]\d{4}$/', $v) => $this->date($this->humanize($k), $v),
             (bool) preg_match('/^[0-9]+$/', $v) && strlen($v) >= 4 => [
-                'type' => 'number_text', 'label' => $this->humanize($k), 'max_length' => max(4, strlen($v) * 2), 'mask' => 'last4',
+                'type' => 'number_text', 'label' => $this->humanize($k), 'max_length' => max(4, strlen($v) * 2), 'mask' => 'none',
             ],
             default => null,
         };
@@ -132,13 +132,13 @@ class FieldInference
         return [
             'type' => 'text', 'label' => 'PAN', 'placeholder' => 'ABCDE1234F', 'transform' => 'uppercase',
             'min_length' => 10, 'max_length' => 10, 'pattern' => '^[A-Z]{5}[0-9]{4}[A-Z]$',
-            'pattern_message' => 'Enter a valid 10-character PAN, like ABCDE1234F.', 'mask' => 'first2last2',
+            'pattern_message' => 'Enter a valid 10-character PAN, like ABCDE1234F.', 'mask' => 'none',
         ];
     }
 
     private function email(): array
     {
-        return ['type' => 'text', 'label' => 'Email address', 'placeholder' => 'name@example.com', 'transform' => 'lowercase', 'max_length' => 254, 'pattern' => '^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$', 'pattern_message' => 'Enter a valid email address.', 'mask' => 'first2last2'];
+        return ['type' => 'text', 'label' => 'Email address', 'placeholder' => 'name@example.com', 'transform' => 'lowercase', 'max_length' => 254, 'pattern' => '^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$', 'pattern_message' => 'Enter a valid email address.', 'mask' => 'none'];
     }
 
     private function date(string $label, string $sample): array

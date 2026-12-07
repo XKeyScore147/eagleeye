@@ -41,7 +41,7 @@ class ResponseExplorerFlowTest extends TestCase
         $this->assertSame(['latest'], array_keys($samples));
         $this->assertSame('sample', $samples['latest']['source']);
         $this->assertSame(742, $samples['latest']['body']['data']['score']['value']);
-        $this->assertSame('[redacted:10 chars]', $samples['latest']['body']['data']['personal']['pan'], 'stored redacted');
+        $this->assertSame('ABCDE1234F', $samples['latest']['body']['data']['personal']['pan'], 'personal data is shown in full');
 
         $this->postJson("/admin/api-builder/versions/{$draft->id}/test", ['sample_response' => ['status' => 200, 'body' => $this->report(1)], 'save_as' => 'success'])->assertOk();
         $samples = $draft->fresh()->sample_responses;

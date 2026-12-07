@@ -285,7 +285,7 @@ class CurlImporter
             }
         }
 
-        return Redactor::scrubString($out);
+        return Redactor::scrubSecrets($out);
     }
 
     /** POSIX-ish shell word splitting: quotes, escapes and line continuations. */

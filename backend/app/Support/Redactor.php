@@ -41,6 +41,46 @@ final class Redactor
         return false;
     }
 
+    /** Keys whose values are credentials (keys, tokens, passwords, OTPs), as opposed to personal data. */
+    public static function keyIsSecret(string $key): bool
+    {
+        $flat = strtolower(preg_replace('/[^A-Za-z0-9]/', '', $key));
+        foreach (self::STRONG as $needle) {
+            if (str_contains($flat, $needle)) {
+                return true;
+            }
+        }
+        $words = preg_split('/[^a-z0-9]+/', strtolower(preg_replace('/([a-z])([A-Z])/', '$1_$2', $key)));
+
+        return array_intersect($words, ['auth', 'key', 'session', 'password']) !== [];
+    }
+
+    /**
+     * Hide credentials only; personal data is left as it is. Used for what admins see in the
+     * API Builder and run diagnostics, where the real values are needed to set a check up.
+     */
+    public static function secrets(mixed $data, int $depth = 0): mixed
+    {
+        if ($depth > 12) {
+            return '[depth-limit]';
+        }
+        if (is_array($data)) {
+            $out = [];
+            foreach ($data as $k => $v) {
+                $out[$k] = is_string($k) && self::keyIsSecret($k) && ! is_array($v) ? self::shape($v) : self::secrets($v, $depth + 1);
+            }
+
+            return $out;
+        }
+
+        return is_string($data) ? self::scrubSecrets($data) : $data;
+    }
+
+    public static function scrubSecrets(string $s): string
+    {
+        return preg_replace(['/\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/=-]+/i', '/\b(sk|rzp|key|tok)_(live|test)_[A-Za-z0-9]+/i'], ['$1 [redacted]', '[KEY]'], $s);
+    }
+
     /** Recursively redact values under sensitive keys, and identifier-like strings everywhere. */
     public static function payload(mixed $data, int $depth = 0): mixed
     {

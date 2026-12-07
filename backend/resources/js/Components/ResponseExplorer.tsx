@@ -50,11 +50,8 @@ export function inferFormat(key: string, value: Json): string {
     return 'text';
 }
 
-export function inferMask(key: string): string {
-    const k = key.toLowerCase();
-    if (/(mobile|phone|msisdn|contact_?no)/.test(k)) return 'last4';
-    if (/e?mail/.test(k)) return 'email';
-    if (/(account|acct|acc)_?(no|num|number)|aadhaa?r|card_?(no|number)/.test(k)) return 'last4';
+/** Values are shown in full by default; a mask can still be set per field. */
+export function inferMask(_key: string): string {
     return 'none';
 }
 
@@ -417,7 +414,7 @@ export default function ResponseExplorer({ body, source, savedAt, schema, rules,
                     );
                 })}
             </div>
-            <p className="text-xs text-ee-faint">Sensitive values (PAN, mobile, email, account numbers) are hidden here; customers see the real values. Lists show their first record, and tables use every record.</p>
+            <p className="text-xs text-ee-faint">Lists show their first record, and tables use every record.</p>
             {rules.length > 0 && <p className="text-xs text-ee-muted">{rules.length} outcome rule{rules.length === 1 ? '' : 's'} set. Review them in Outcome rules.</p>}
         </div>
     );

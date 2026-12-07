@@ -63,7 +63,7 @@ CURL;
         $this->postJson("/admin/api-builder/versions/{$draft->id}/test", ['inputs' => ['gstin' => '27aapfu0939f1zv'], 'sample_response' => ['status' => 200, 'body' => ['status' => 'success', 'request_id' => 'r1', 'data' => ['result' => 'FOUND', 'email' => 'owner@firm.in']]], 'save_as' => 'success'])
             ->assertOk()->assertJsonPath('evaluation.outcome', 'verified')->assertJsonPath('result_preview.fields.0.value', 'Found')
             ->assertJsonPath('request_preview.headers.Authorization', '[redacted]')
-            ->assertJsonPath('response.body.data.email', '[redacted:13 chars]');
+            ->assertJsonPath('response.body.data.email', 'owner@firm.in');
         $this->postJson("/admin/api-builder/versions/{$draft->id}/test", ['inputs' => ['gstin' => '27AAPFU0939F1ZV'], 'environment' => 'mock'])->assertOk()->assertJsonPath('evaluation.outcome', 'verified');
         $this->postJson("/admin/api-builder/versions/{$draft->id}/test", ['sample_response' => ['status' => 200, 'body' => ['weird' => true]]])->assertOk()
             ->assertJsonPath('evaluation.outcome', 'failed')->assertJsonPath('evaluation.failure_code', 'unrecognized_response');

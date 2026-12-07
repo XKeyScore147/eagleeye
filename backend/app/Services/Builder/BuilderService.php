@@ -380,7 +380,7 @@ class BuilderService
         $preview = [
             'method' => $built['method'],
             'url' => $built['url'],
-            'query' => Redactor::payload($this->maskSecrets($built['query'], $credential)),
+            'query' => Redactor::secrets($this->maskSecrets($built['query'], $credential)),
             'headers' => Redactor::headers($this->maskSecrets($built['headers'], $credential)),
             'body_type' => $built['body_type'],
             'body' => $this->maskSecrets($built['body'], $credential),
@@ -400,7 +400,7 @@ class BuilderService
         $evaluation = $this->evaluator->evaluate($response, $version->outcome_rules ?? []);
         $json = $response->json();
         $mapped = $this->mapper->map($json, $version->response_schema ?? [], $evaluation['outcome']);
-        $redactedBody = is_array($json) ? Redactor::payload($json) : ($response->body !== null ? mb_substr(Redactor::scrubString($response->body), 0, 2000) : null);
+        $redactedBody = is_array($json) ? Redactor::secrets($json) : ($response->body !== null ? mb_substr(Redactor::scrubSecrets($response->body), 0, 2000) : null);
 
         if (is_array($json) && $version->status === 'draft') {
             // The latest response is always kept so "Choose what to show" can explore it.
@@ -418,7 +418,7 @@ class BuilderService
             'source' => $source,
             'request_preview' => $preview,
             'response' => ['status' => $response->status, 'transport_error' => $response->transportError, 'duration_ms' => $response->durationMs, 'body' => $redactedBody],
-            'paths' => is_array($json) ? array_slice(JsonPath::leafPaths(Redactor::payload($json)), 0, 300) : [],
+            'paths' => is_array($json) ? array_slice(JsonPath::leafPaths(Redactor::secrets($json)), 0, 300) : [],
             'evaluation' => ['outcome' => $evaluation['outcome'], 'failure_code' => $evaluation['failure_code'], 'chargeable' => $evaluation['chargeable'], 'matched_rule' => $evaluation['matched_rule'], 'diagnostic' => $evaluation['diagnostic']],
             'result_preview' => $mapped + ['outcome' => $evaluation['outcome']],
             'input_errors' => $inputErrors,
