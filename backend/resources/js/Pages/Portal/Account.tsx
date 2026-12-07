@@ -45,7 +45,7 @@ export default function Account({ profile }: { profile: Profile }) {
                     <div className="space-y-4">
                         {pwState.ok && <Alert tone="green">{pwState.ok}</Alert>}
                         <Field label="Current password" htmlFor="cp" error={pwState.errors.current_password}><Input id="cp" type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
-                        <Field label="New password" htmlFor="np" error={pwState.errors.password} hint="At least 10 characters with letters and numbers."><Input id="np" type="password" autoComplete="new-password" value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} /></Field>
+                        <Field label="New password" htmlFor="np" error={pwState.errors.password} hint="At least 8 characters with letters and numbers."><Input id="np" type="password" autoComplete="new-password" value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} /></Field>
                         <Button onClick={changePassword}>Update password</Button>
                     </div>
                 </Card>

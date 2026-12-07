@@ -52,16 +52,14 @@ class DatabaseSeeder extends Seeder
 
     private function seedIdTypes(): void
     {
-        foreach ([
-            ['pan', 'PAN card', true, '[A-Z]{5}[0-9]{4}[A-Z]', '10 characters, e.g. ABCDE1234F', 'required', 1],
-            ['aadhaar', 'Aadhaar (masked copy)', true, '[0-9]{12}', '12 digits; upload a masked Aadhaar', 'required', 2],
-            ['passport', 'Passport', true, '[A-Z][0-9]{7}', 'Letter followed by 7 digits', 'required', 3],
-            ['driving_licence', 'Driving licence', true, '[A-Z]{2}[0-9]{2}[0-9A-Z]{9,13}', 'As printed on the licence', 'required', 4],
-            ['voter_id', 'Voter ID', true, '[A-Z]{3}[0-9]{7}', '3 letters and 7 digits', 'optional', 5],
-        ] as [$code, $name, $req, $pattern, $hint, $doc, $sort]) {
-            IdType::updateOrCreate(['code' => $code], ['name' => $name, 'number_required' => $req, 'number_pattern' => $pattern, 'number_hint' => $hint, 'document_requirement' => $doc, 'sort_order' => $sort, 'active' => true]);
+        // Customers pick their ID proof and upload a photo of it; no ID number is asked for.
+        // The team can switch a number back on per type under Approvals → ID types.
+        foreach (self::ID_PROOFS as $sort => [$code, $name]) {
+            IdType::updateOrCreate(['code' => $code], ['name' => $name, 'number_required' => false, 'number_pattern' => null, 'number_hint' => null, 'document_requirement' => 'required', 'sort_order' => $sort + 1, 'active' => true]);
         }
     }
+
+    public const ID_PROOFS = [['aadhaar', 'Aadhaar card'], ['pan', 'PAN card'], ['driving_licence', 'Driving License'], ['press_id', 'Press ID'], ['police_id', 'Police ID']];
 
     private function user(string $name, string $email, string $mobile, string $status, ?IdType $type, ?string $idNumber, ?string $use, bool $verified = true): User
     {

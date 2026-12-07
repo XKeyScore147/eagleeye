@@ -35,8 +35,8 @@ export default function Show({ applicant, application, documents, requirements, 
                             <div><dt className="text-ee-muted">Account created</dt><dd>{formatDate(applicant.created_at)}</dd></div>
                             <div><dt className="text-ee-muted">Email</dt><dd className="flex items-center gap-2">{applicant.email}{applicant.email_verified_at ? <Badge tone="green">OTP verified</Badge> : <Badge tone="amber">Unverified</Badge>}</dd></div>
                             <div><dt className="text-ee-muted">Mobile</dt><dd className="flex items-center gap-2">{applicant.mobile}{applicant.mobile_verified_at ? <Badge tone="green">OTP verified</Badge> : <Badge tone="amber">Unverified</Badge>}</dd></div>
-                            <div><dt className="text-ee-muted">ID type</dt><dd>{application.id_type ?? '—'}</dd></div>
-                            <div><dt className="text-ee-muted">ID number</dt><dd className="font-mono">{application.id_number_masked ?? '—'}</dd></div>
+                            <div><dt className="text-ee-muted">ID proof</dt><dd>{application.id_type ?? '—'}</dd></div>
+                            {application.id_number_masked && <div><dt className="text-ee-muted">ID number</dt><dd className="font-mono">{application.id_number_masked}</dd></div>}
                             <div className="sm:col-span-2"><dt className="text-ee-muted">Intended use</dt><dd className="whitespace-pre-line">{application.intended_use ?? '—'}</dd></div>
                             <div><dt className="text-ee-muted">Submitted</dt><dd>{formatDate(application.submitted_at)}{application.submission_count > 1 && ` (submission ${application.submission_count})`}</dd></div>
                             <div><dt className="text-ee-muted">Policies accepted</dt><dd>{policy.map((p) => `${humanize(p.policy)} v${p.version}`).join(', ') || '—'}</dd></div>

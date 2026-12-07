@@ -111,7 +111,18 @@ class Application {
           .map((e) => e.toString())
           .toList();
   bool get editable => j['editable'] == true;
-  String? get idType => j['details']?['id_type'] as String?;
+  // The server sends {code, name}; older responses sent the code alone.
+  String? get idType {
+    final t = j['details']?['id_type'];
+    if (t is Map) return t['code']?.toString();
+    return t?.toString();
+  }
+
+  String? get idTypeName {
+    final t = j['details']?['id_type'];
+    return t is Map ? t['name']?.toString() : null;
+  }
+
   String? get idNumberMasked => j['details']?['id_number_masked'] as String?;
   String? get intendedUse => j['details']?['intended_use'] as String?;
   List<DocumentInfo> get documents =>

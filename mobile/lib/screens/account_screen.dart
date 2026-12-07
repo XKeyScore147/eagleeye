@@ -39,7 +39,7 @@ class _AccountScreenState extends State<AccountScreen> {
             if (err != null) ...[Notice(message: err!), const SizedBox(height: 10)],
             TextField(controller: cur, obscureText: true, decoration: const InputDecoration(labelText: 'Current password')),
             const SizedBox(height: 10),
-            TextField(controller: next, obscureText: true, decoration: const InputDecoration(labelText: 'New password', helperText: 'At least 10 characters, letters and numbers')),
+            TextField(controller: next, obscureText: true, decoration: const InputDecoration(labelText: 'New password', helperText: 'At least 8 characters, letters and numbers')),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),

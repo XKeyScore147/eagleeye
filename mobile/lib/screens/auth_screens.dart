@@ -121,7 +121,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (_name.text.trim().length < 2) local['name'] = 'Enter your full name.';
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim())) local['email'] = 'Enter a valid email address.';
     if (!RegExp(r'^(\+91)?[6-9][0-9]{9}$').hasMatch(_mobile.text.replaceAll(RegExp(r'[\s-]'), ''))) local['mobile'] = 'Enter a 10-digit Indian mobile number.';
-    if (_pw.text.length < 10 || !RegExp(r'[A-Za-z]').hasMatch(_pw.text) || !RegExp(r'\d').hasMatch(_pw.text)) local['password'] = 'Use at least 10 characters with letters and numbers.';
+    if (_pw.text.length < 8 || !RegExp(r'[A-Za-z]').hasMatch(_pw.text) || !RegExp(r'\d').hasMatch(_pw.text)) local['password'] = 'Use at least 8 characters with letters and numbers.';
     if (!_accept) local['terms'] = 'Accept the terms and privacy policy to continue.';
     setState(() {
       _fields = local;
@@ -165,7 +165,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _pw,
             obscureText: _obscure,
             autofillHints: const [AutofillHints.newPassword],
-            decoration: InputDecoration(labelText: 'Password', helperText: 'At least 10 characters, with letters and numbers', errorText: _fields['password'], suffixIcon: IconButton(tooltip: 'Show password', icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscure = !_obscure))),
+            decoration: InputDecoration(labelText: 'Password', helperText: 'At least 8 characters, with letters and numbers', errorText: _fields['password'], suffixIcon: IconButton(tooltip: 'Show password', icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscure = !_obscure))),
           ),
           const SizedBox(height: 10),
           CheckboxListTile(
@@ -241,7 +241,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           else ...[
             TextField(controller: _code, decoration: const InputDecoration(labelText: 'Code'), keyboardType: TextInputType.number, style: Ee.mono(18)),
             const SizedBox(height: 14),
-            TextField(controller: _pw, obscureText: true, decoration: const InputDecoration(labelText: 'New password', helperText: 'At least 10 characters, with letters and numbers')),
+            TextField(controller: _pw, obscureText: true, decoration: const InputDecoration(labelText: 'New password', helperText: 'At least 8 characters, with letters and numbers')),
             const SizedBox(height: 16),
             BusyButton(
               label: 'Set new password',

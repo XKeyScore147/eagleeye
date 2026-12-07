@@ -50,7 +50,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:190', 'unique:users,email'],
             'mobile' => ['required', 'regex:/^\+\d{8,15}$/', 'unique:users,mobile'],
-            'password' => ['required', 'string', Password::min(10)->letters()->numbers()],
+            'password' => ['required', 'string', Password::min(8)->letters()->numbers()],
             'accept_terms' => ['accepted'],
             'terms_version' => ['required', 'string', 'in:'.config('eagleeye.policies.terms_version')],
             'privacy_version' => ['required', 'string', 'in:'.config('eagleeye.policies.privacy_version')],
@@ -166,7 +166,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'identifier' => ['required', 'string'],
             'code' => ['required', 'string', 'max:10'],
-            'password' => ['required', 'string', Password::min(10)->letters()->numbers()],
+            'password' => ['required', 'string', Password::min(8)->letters()->numbers()],
         ]);
         $user = $this->findByIdentifier($data['identifier']) ?? throw new ApiError('otp_invalid', 'Incorrect code.', 422);
         $this->otp->verify($user, str_contains($data['identifier'], '@') ? 'email' : 'sms', $data['code'], 'password_reset');
@@ -182,7 +182,7 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'current_password' => ['required', 'current_password:sanctum'],
-            'password' => ['required', 'string', Password::min(10)->letters()->numbers(), 'different:current_password'],
+            'password' => ['required', 'string', Password::min(8)->letters()->numbers(), 'different:current_password'],
         ]);
         $request->user()->update(['password' => $data['password']]);
         $this->revokeOtherSessions($request);

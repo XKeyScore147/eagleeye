@@ -12,7 +12,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'account_screen.dart';
 
-/// Steps 2–5 of signup. Data lives on the server; the current step is remembered on the device
+/// Steps 2–4 of signup. Data lives on the server; the current step is remembered on the device
 /// so the user returns to where they left off.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -21,7 +21,7 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _steps = ['Verify contacts', 'ID details', 'ID document', 'Intended use'];
+  static const _steps = ['Verify contacts', 'ID proof', 'Intended use'];
   int _step = 0;
   Application? _app;
   String? _error;
@@ -60,7 +60,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   int? _firstRequestedStep(Application app) {
-    const map = {'email': 0, 'mobile': 0, 'id_type': 1, 'id_number': 1, 'document': 2, 'intended_use': 3};
+    const map = {'email': 0, 'mobile': 0, 'id_type': 1, 'id_number': 1, 'document': 1, 'intended_use': 2};
     final steps = app.requestedFields.map((f) => map[f]).whereType<int>().toList()..sort();
     return steps.isEmpty ? null : steps.first;
   }
@@ -103,8 +103,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ],
                       switch (_step) {
                         0 => _ContactsStep(app: app, onDone: () => _go(1), onChanged: _load),
-                        1 => _IdStep(app: app, onDone: () => _go(2)),
-                        2 => _DocumentStep(app: app, onDone: () => _go(3), onChanged: _load),
+                        1 => _IdProofStep(app: app, onDone: () => _go(2), onChanged: _load),
                         _ => _UseStep(app: app, onEdit: _go, onChanged: _load),
                       },
                     ]),
@@ -121,7 +120,7 @@ class _Progress extends StatelessWidget {
   final ValueChanged<int> onTap;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Step ${step + 2} of 5 · ${steps[step]}', style: const TextStyle(color: Ee.muted)),
+        Text('Step ${step + 2} of ${steps.length + 1} · ${steps[step]}', style: const TextStyle(color: Ee.muted)),
         const SizedBox(height: 8),
         Row(children: [
           for (var i = 0; i < steps.length; i++)
@@ -345,16 +344,17 @@ class _OtpCardState extends State<OtpCard> {
   }
 }
 
-/* ───────── Step 3: ID type and number ───────── */
-class _IdStep extends StatefulWidget {
-  const _IdStep({required this.app, required this.onDone});
+/* ───────── Step 3: ID proof: choose the type, upload a photo of it ───────── */
+class _IdProofStep extends StatefulWidget {
+  const _IdProofStep({required this.app, required this.onDone, required this.onChanged});
   final Application app;
   final VoidCallback onDone;
+  final Future<void> Function() onChanged;
   @override
-  State<_IdStep> createState() => _IdStepState();
+  State<_IdProofStep> createState() => _IdProofStepState();
 }
 
-class _IdStepState extends State<_IdStep> {
+class _IdProofStepState extends State<_IdProofStep> {
   String? _type;
   final _number = TextEditingController();
   bool _busy = false;
@@ -367,24 +367,23 @@ class _IdStepState extends State<_IdStep> {
     _type = widget.app.idType;
   }
 
-  Future<void> _save() async {
-    final types = SessionScope.read(context).settings?.idTypes ?? [];
-    final t = types.where((x) => x.code == _type).firstOrNull;
-    final n = _number.text.trim().toUpperCase().replaceAll(' ', '');
-    final local = <String, String>{};
-    if (t == null) local['id_type'] = 'Choose an ID type.';
-    final keepExisting = n.isEmpty && widget.app.idNumberMasked != null && _type == widget.app.idType;
-    if (t != null && t.numberRequired && n.isEmpty && !keepExisting) local['id_number'] = 'Enter your ${t.name} number.';
-    if (t?.pattern != null && n.isNotEmpty && !RegExp('^${t!.pattern}\$').hasMatch(n)) local['id_number'] = t.hint ?? 'Check the number format.';
+  @override
+  void dispose() {
+    _number.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveType(String? v) async {
+    if (v == null) return;
     setState(() {
-      _fields = local;
+      _type = v;
+      _busy = true;
       _error = null;
+      _fields = {};
     });
-    if (local.isNotEmpty) return;
-    setState(() => _busy = true);
     try {
-      await SessionScope.read(context).api.patch('/me/application', {'id_type': _type, if (n.isNotEmpty) 'id_number': n});
-      widget.onDone();
+      await SessionScope.read(context).api.patch('/me/application', {'id_type': v});
+      await widget.onChanged();
     } on ApiException catch (e) {
       setState(() {
         _error = e.message;
@@ -395,66 +394,16 @@ class _IdStepState extends State<_IdStep> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final types = SessionScope.of(context).settings?.idTypes ?? [];
-    final t = types.where((x) => x.code == _type).firstOrNull;
-    final requested = widget.app.requestedFields;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Choose the government ID you will upload. The number is stored encrypted.', style: TextStyle(color: Ee.muted)),
-      const SizedBox(height: 16),
-      if (_error != null) ...[Notice(message: _error!), const SizedBox(height: 12)],
-      DropdownButtonFormField<String>(
-        initialValue: _type,
-        dropdownColor: Ee.raised,
-        items: [for (final x in types) DropdownMenuItem(value: x.code, child: Text(x.name))],
-        onChanged: widget.app.editable ? (v) => setState(() => _type = v) : null,
-        decoration: InputDecoration(labelText: 'ID type', errorText: _fields['id_type'], helperText: requested.contains('id_type') ? 'Requested by our team' : null),
-      ),
-      const SizedBox(height: 14),
-      TextField(
-        controller: _number,
-        enabled: widget.app.editable,
-        textCapitalization: TextCapitalization.characters,
-        autocorrect: false,
-        style: Ee.mono(16),
-        decoration: InputDecoration(
-          labelText: 'ID number',
-          hintText: widget.app.idNumberMasked ?? t?.hint,
-          helperText: widget.app.idNumberMasked != null ? 'Saved as ${widget.app.idNumberMasked}. Leave blank to keep it.' : t?.hint,
-          errorText: _fields['id_number'],
-        ),
-      ),
-      const SizedBox(height: 20),
-      BusyButton(label: 'Save and continue', busy: _busy, onPressed: widget.app.editable ? _save : null),
-    ]);
-  }
-}
-
-/* ───────── Step 4: document upload ───────── */
-class _DocumentStep extends StatefulWidget {
-  const _DocumentStep({required this.app, required this.onDone, required this.onChanged});
-  final Application app;
-  final VoidCallback onDone;
-  final Future<void> Function() onChanged;
-  @override
-  State<_DocumentStep> createState() => _DocumentStepState();
-}
-
-class _DocumentStepState extends State<_DocumentStep> {
-  bool _busy = false;
-  String? _error;
-
   Future<void> _pick(String side) async {
     final s = SessionScope.read(context).settings;
     final api = SessionScope.read(context).api;
-    final res = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: s?.documentTypes ?? const ['jpg', 'jpeg', 'png', 'pdf']);
+    final res = await FilePicker.pickFiles(type: FileType.image);
     final path = res.isEmpty ? null : res.single.path;
     if (path == null || !mounted) return;
     final file = File(path);
     final maxKb = s?.maxDocumentKb ?? 5120;
     if (await file.length() > maxKb * 1024) {
-      setState(() => _error = 'The file must be ${maxKb ~/ 1024} MB or smaller.');
+      setState(() => _error = 'The photo must be ${maxKb ~/ 1024} MB or smaller.');
       return;
     }
     setState(() {
@@ -483,43 +432,99 @@ class _DocumentStepState extends State<_DocumentStep> {
     }
   }
 
+  Future<void> _continue(IdType? t) async {
+    final local = <String, String>{};
+    if (t == null) local['id_type'] = 'Choose your ID proof.';
+    // A number is asked for only if the team turns it on for this ID type.
+    final n = _number.text.trim().toUpperCase().replaceAll(' ', '');
+    if (t != null && t.numberRequired && n.isEmpty && widget.app.idNumberMasked == null) local['id_number'] = 'Enter your ${t.name} number.';
+    if (t?.pattern != null && n.isNotEmpty && !RegExp('^${t!.pattern}\$').hasMatch(n)) local['id_number'] = t.hint ?? 'Check the number format.';
+    setState(() => _fields = local);
+    if (local.isNotEmpty) return;
+    if (n.isNotEmpty) {
+      setState(() => _busy = true);
+      try {
+        await SessionScope.read(context).api.patch('/me/application', {'id_type': _type, 'id_number': n});
+      } on ApiException catch (e) {
+        setState(() {
+          _error = e.message;
+          _fields = e.fields;
+          _busy = false;
+        });
+        return;
+      }
+      if (mounted) setState(() => _busy = false);
+    }
+    widget.onDone();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final settings = SessionScope.of(context).settings;
+    final types = settings?.idTypes ?? [];
+    IdType? t;
+    for (final x in types) {
+      if (x.code == _type) t = x;
+    }
     final docs = widget.app.documents;
-    final types = SessionScope.of(context).settings?.idTypes ?? [];
-    final t = types.where((x) => x.code == widget.app.idType).firstOrNull;
     final optional = t?.documentRequirement == 'optional';
+    final requested = widget.app.requestedFields;
+    final editable = widget.app.editable;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Upload a clear photo or PDF of your ${t?.name ?? 'ID'}${optional ? ' (optional)' : ''}. JPG, PNG, HEIC or PDF up to ${(SessionScope.of(context).settings?.maxDocumentKb ?? 5120) ~/ 1024} MB. Documents are stored privately and only seen by our review team.', style: const TextStyle(color: Ee.muted)),
-      if (widget.app.idType == 'aadhaar') const Padding(padding: EdgeInsets.only(top: 10), child: Notice(tone: Tone.cyan, message: 'Upload a masked Aadhaar that shows only the last 4 digits.')),
+      const Text('Choose your ID proof, then upload a clear photo of it. Photos are stored privately and only seen by our review team.', style: TextStyle(color: Ee.muted)),
       const SizedBox(height: 16),
       if (_error != null) ...[Notice(message: _error!), const SizedBox(height: 12)],
-      for (final d in docs)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: EeCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(children: [
-              const Icon(Icons.insert_drive_file_outlined, color: Ee.cyan),
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(d.name, overflow: TextOverflow.ellipsis), Text('${d.side} · ${(d.sizeBytes / 1024).round()} KB', style: const TextStyle(color: Ee.muted, fontSize: 12))])),
-              if (widget.app.editable) IconButton(tooltip: 'Remove document', onPressed: _busy ? null : () => _remove(d), icon: const Icon(Icons.delete_outline, color: Ee.rose)),
-            ]),
-          ),
+      DropdownButtonFormField<String>(
+        initialValue: _type,
+        dropdownColor: Ee.raised,
+        items: [for (final x in types) DropdownMenuItem(value: x.code, child: Text(x.name))],
+        onChanged: editable && !_busy ? _saveType : null,
+        decoration: InputDecoration(labelText: 'ID proof', errorText: _fields['id_type'], helperText: requested.contains('id_type') ? 'Requested by our team' : null),
+      ),
+      if (t != null && t.numberRequired) ...[
+        const SizedBox(height: 14),
+        TextField(
+          controller: _number,
+          enabled: editable,
+          textCapitalization: TextCapitalization.characters,
+          autocorrect: false,
+          style: Ee.mono(16),
+          decoration: InputDecoration(labelText: '${t.name} number', hintText: widget.app.idNumberMasked ?? t.hint, errorText: _fields['id_number']),
         ),
-      if (widget.app.editable) ...[
-        OutlinedButton.icon(onPressed: _busy ? null : () => _pick('front'), icon: const Icon(Icons.upload_file), label: Text(docs.isEmpty ? 'Upload front side' : 'Add front side again')),
+      ],
+      if (t != null) ...[
+        const SizedBox(height: 18),
+        Text('Photo of your ${t.name}${optional ? ' (optional)' : ''}', style: Ee.display(15)),
+        const SizedBox(height: 4),
+        Text('JPG, PNG or HEIC, up to ${(settings?.maxDocumentKb ?? 5120) ~/ 1024} MB.${requested.contains('document') ? ' Requested by our team.' : ''}', style: const TextStyle(color: Ee.muted, fontSize: 12.5)),
         const SizedBox(height: 10),
-        OutlinedButton.icon(onPressed: _busy ? null : () => _pick('back'), icon: const Icon(Icons.flip_outlined), label: const Text('Upload back side (if any)')),
+        for (final d in docs)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: EeCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(children: [
+                const Icon(Icons.image_outlined, color: Ee.cyan),
+                const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(d.name, overflow: TextOverflow.ellipsis), Text('${d.side == 'back' ? 'Back' : 'Front'} · ${(d.sizeBytes / 1024).round()} KB', style: const TextStyle(color: Ee.muted, fontSize: 12))])),
+                if (editable) IconButton(tooltip: 'Remove photo', onPressed: _busy ? null : () => _remove(d), icon: const Icon(Icons.delete_outline, color: Ee.rose)),
+              ]),
+            ),
+          ),
+        if (editable) ...[
+          OutlinedButton.icon(onPressed: _busy ? null : () => _pick('front'), icon: const Icon(Icons.add_a_photo_outlined), label: Text(docs.isEmpty ? 'Upload front photo' : 'Upload front photo again')),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(onPressed: _busy ? null : () => _pick('back'), icon: const Icon(Icons.flip_outlined), label: const Text('Upload back photo (if any)')),
+        ],
       ],
       if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: Ee.cyan, backgroundColor: Ee.border)),
       const SizedBox(height: 20),
-      FilledButton(onPressed: docs.isNotEmpty || optional ? widget.onDone : null, child: const Text('Continue')),
+      FilledButton(onPressed: !_busy && t != null && (docs.isNotEmpty || optional) ? () => _continue(t) : null, child: const Text('Continue')),
     ]);
   }
 }
 
-/* ───────── Step 5: intended use, review and submit ───────── */
+/* ───────── Step 4: intended use, review and submit ───────── */
 class _UseStep extends StatefulWidget {
   const _UseStep({required this.app, required this.onEdit, required this.onChanged});
   final Application app;
@@ -559,7 +564,7 @@ class _UseStepState extends State<_UseStep> {
 
   @override
   Widget build(BuildContext context) {
-    const stepFor = {'email': 0, 'mobile': 0, 'id_type': 1, 'id_number': 1, 'document': 2};
+    const stepFor = {'email': 0, 'mobile': 0, 'id_type': 1, 'id_number': 1, 'document': 1};
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(
         controller: _use,
