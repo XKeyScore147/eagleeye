@@ -94,6 +94,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('delivery', [Admin\DeliveryController::class, 'save'])->name('delivery.save');
             Route::post('delivery/test', [Admin\DeliveryController::class, 'test'])->middleware('throttle:10,1')->name('delivery.test');
         });
+        Route::middleware('admin.can:admins.manage')->prefix('team')->name('team.')->group(function () {
+            Route::get('/', [Admin\TeamController::class, 'index'])->name('index');
+            Route::post('/', [Admin\TeamController::class, 'store'])->name('store');
+            Route::put('{admin}', [Admin\TeamController::class, 'update'])->name('update');
+            Route::post('{admin}/password', [Admin\TeamController::class, 'resetPassword'])->name('password');
+            Route::post('{admin}/mfa-reset', [Admin\TeamController::class, 'resetMfa'])->name('mfa');
+        });
         Route::middleware('admin.can:settings.manage')->prefix('settings')->name('settings.')->group(function () {
             Route::get('general', [Admin\GeneralSettingsController::class, 'index'])->name('general');
             Route::post('general', [Admin\GeneralSettingsController::class, 'save'])->name('general.save');
