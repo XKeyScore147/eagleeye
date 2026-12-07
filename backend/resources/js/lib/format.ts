@@ -23,3 +23,19 @@ export function humanize(s?: string | null): string {
     if (!s) return '';
     return s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 }
+
+/** Provider diagnostics are objects ({reason, paths, keys, provider message…}); render them as one readable line. */
+export function diagnosticText(d: unknown): string {
+    if (d == null) return '';
+    if (typeof d === 'string') return d;
+    if (typeof d !== 'object') return String(d);
+    const o = d as Record<string, unknown>;
+    const parts: string[] = [];
+    if (typeof o.reason === 'string') parts.push(o.reason);
+    for (const [k, v] of Object.entries(o)) {
+        if (k === 'reason' || k === 'redacted_body' || k === 'paths') continue;
+        parts.push(`${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+    }
+    const text = parts.join(' · ');
+    return text.length > 300 ? text.slice(0, 297) + '…' : text;
+}

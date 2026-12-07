@@ -3,10 +3,10 @@ import { ArrowLeft } from 'lucide-react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import ResultView from '@/Components/ResultView';
 import { Badge, Card, Mono, Table, Td } from '@/Components/ui';
-import { formatDate } from '@/lib/format';
+import { diagnosticText, formatDate } from '@/lib/format';
 import { Run } from '@/types';
 
-type Attempt = { environment: string; method: string; host: string; http_status: number | null; transport_error: string | null; duration_ms: number | null; mapped_outcome: string | null; diagnostic: string | null; at: string };
+type Attempt = { environment: string; method: string; host: string; http_status: number | null; transport_error: string | null; duration_ms: number | null; mapped_outcome: string | null; diagnostic: unknown; at: string };
 type AdminRun = Run & {
     user: { id: number; name: string; email: string }; client: string | null; purpose: string | null; consent_version: string | null;
     reservation: { status: string; amount: string; release_reason: string | null; settlement_reference: string | null } | null;
@@ -31,7 +31,7 @@ export default function Show({ run }: { run: AdminRun }) {
                                     <Td>{a.http_status ?? <span className="text-ee-rose">{a.transport_error ?? '—'}</span>}</Td>
                                     <Td>{a.duration_ms != null ? `${a.duration_ms} ms` : '—'}</Td>
                                     <Td>{a.mapped_outcome ?? '—'}</Td>
-                                    <Td className="text-xs">{a.diagnostic ?? '—'}</Td>
+                                    <Td className="text-xs">{diagnosticText(a.diagnostic) || '—'}</Td>
                                 </tr>
                             ))}
                         </Table>

@@ -8,7 +8,7 @@ import MobileFrame from '@/Components/MobileFrame';
 import { OutcomeHeader, ResultFields } from '@/Components/ResultView';
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Mono, Select, Table, Tabs, Td, Textarea, cx } from '@/Components/ui';
 import { adminApi, apiError } from '@/lib/api';
-import { formatDate } from '@/lib/format';
+import { diagnosticText, formatDate } from '@/lib/format';
 import { FormField, ResultField, ResultSection } from '@/types';
 import { CheckDetailsFields } from './Index';
 
@@ -40,7 +40,7 @@ type TestResult = {
     request_preview: { method: string; url: string; query: Json; headers: Json; body_type: string; body: Json };
     response?: { status: number; transport_error: string | null; duration_ms: number | null; body: Json };
     paths?: string[];
-    evaluation?: { outcome: string; failure_code: string | null; chargeable: boolean; matched_rule: number | null; diagnostic: string | null };
+    evaluation?: { outcome: string; failure_code: string | null; chargeable: boolean; matched_rule: number | null; diagnostic: unknown };
     result_preview?: { fields: ResultField[]; rows: ResultSection[]; outcome: string };
 };
 
@@ -588,12 +588,12 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onSaved }: { draft: V
                     {res.evaluation && (
                         <div className="mb-4 grid gap-3 sm:grid-cols-4">
                             <Info label="HTTP status" value={res.response?.transport_error ? res.response.transport_error : String(res.response?.status)} />
-                            <Info label="Outcome" value={res.evaluation.outcome.replace('_', ' ')} />
-                            <Info label="Would charge" value={res.evaluation.chargeable ? 'Yes' : 'No: amount released'} />
+                            <Info label="Outcome" value={({ verified: 'Verified', no_match: 'No Match', failed: 'Failed' } as Record<string, string>)[res.evaluation.outcome] ?? res.evaluation.outcome} />
+                            <Info label="Would charge" value={res.evaluation.chargeable ? 'Yes' : 'No, nothing charged'} />
                             <Info label="Time" value={res.response?.duration_ms != null ? `${res.response.duration_ms} ms` : '—'} />
                         </div>
                     )}
-                    {res.evaluation?.diagnostic && <p className="mb-4 text-sm text-ee-muted">{res.evaluation.failure_code && <Mono>{res.evaluation.failure_code}</Mono>} {res.evaluation.diagnostic}{res.evaluation.matched_rule != null && ` (rule #${res.evaluation.matched_rule + 1})`}</p>}
+                    {res.evaluation?.diagnostic != null && <p className="mb-4 text-sm text-ee-muted">{res.evaluation.failure_code && <Mono>{res.evaluation.failure_code}</Mono>} {diagnosticText(res.evaluation.diagnostic)}.{res.evaluation.failure_code === 'unrecognized_response' && ' Add outcome rules in step 6, using the response paths below.'}{res.evaluation.matched_rule != null && ` (rule #${res.evaluation.matched_rule + 1})`}</p>}
                     {res.result_preview && (res.result_preview.fields.length > 0 || res.result_preview.rows.length > 0) && <div className="mb-4"><ResultFields fields={res.result_preview.fields} rows={res.result_preview.rows} /></div>}
                     <div className="space-y-2">
                         <JsonBlock title={<>Request sent <span className="text-ee-faint">(secrets masked)</span></>} value={res.request_preview} />
@@ -604,7 +604,7 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onSaved }: { draft: V
         </div>
     );
 }
-const Info = ({ label, value }: { label: string; value: string }) => <div className="rounded-ee border border-ee-border bg-ee-bg/60 p-3"><p className="text-xs text-ee-muted">{label}</p><p className="font-display font-medium capitalize">{value}</p></div>;
+const Info = ({ label, value }: { label: string; value: string }) => <div className="rounded-ee border border-ee-border bg-ee-bg/60 p-3"><p className="text-xs text-ee-muted">{label}</p><p className="font-display font-medium">{value}</p></div>;
 
 /* ───────────── Step 8: publish & versions ───────────── */
 function PublishStep({ check, draft, problems, versions, dirty, save }: { check: Props['check']; draft: Version | null; problems: string[]; versions: Props['versions']; dirty: boolean; save: () => Promise<boolean> }) {
