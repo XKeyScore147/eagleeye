@@ -30,7 +30,7 @@ or choose the file. **Download this setup** in the same dialog exports the curre
 | `cost_rupees` | What the provider charges you per call. Used only for Profit & Loss; customers never see it. |
 | `cost_basis` | When the provider bills you: `every_call` (default), `completed` (Found or Not found) or `found`. |
 | `request_config` | `method` (GET/POST/PUT/PATCH), `url` (https), `headers`, `query`, `body_type` (json/form/none), `body`, `timeout_seconds`. |
-| `form_schema` | `{ "fields": [ … ] }`: what the customer types (`key`, `label`, `type`, `required`, `pattern`, `max_length`, `transform`, `mask`, `maps_to`…). |
+| `form_schema` | `{ "fields": [ … ] }`: what the customer types (`key`, `label`, `type`, `required`, `pattern`, `max_length`, `transform`, `maps_to`…). |
 | `response_schema` | What the customer sees: `fields`, optional `repeatables` (tables) and `reference_path`. |
 | `outcome_rules` | How a response becomes Found, Not found or Failed. |
 | `consent` | `{ "required": true, "version": "1", "text": "…" }` |
