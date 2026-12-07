@@ -62,10 +62,10 @@ export default function Payments({ settings, events }: { settings: Settings; eve
                 <Card title={<span className="inline-flex items-center gap-2"><Webhook className="size-4" />Webhook</span>}>
                     <p className="text-sm text-ee-muted">Webhooks credit the wallet even if the customer closes the browser before returning. In Razorpay Dashboard → Account & Settings → Webhooks → <b>Add new webhook</b>:</p>
                     <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
-                        <li>Webhook URL: <span className="inline-flex flex-wrap items-center gap-2"><Mono>{webhook_url}</Mono><CopyButton value={webhook_url} /></span>
+                        <li>Webhook URL: <span className="inline-flex flex-wrap items-center gap-2"><Mono className="break-all">{webhook_url}</Mono><CopyButton value={webhook_url} /></span>
                             {/localhost|127\.0\.0\.1|192\.168\.|10\.\d/.test(webhook_url) && <span className="mt-1 block text-xs text-ee-amber">This address is only reachable on your network, so Razorpay cannot call it. Webhooks will work once the site is on a public https domain (set APP_URL).</span>}</li>
                         <li>Secret: any long random text. Enter the same text in <b>Webhook secret</b> above.</li>
-                        <li>Active events: {EVENTS.map((x) => <Mono key={x} className="mr-1">{x}</Mono>)}</li>
+                        <li>Active events: <span className="mt-1 flex flex-wrap gap-1">{EVENTS.map((x) => <Mono key={x}>{x}</Mono>)}</span></li>
                     </ol>
                 </Card>
 

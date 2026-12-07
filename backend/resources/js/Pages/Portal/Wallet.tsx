@@ -93,7 +93,7 @@ export default function Wallet({ wallet, can_recharge, status, recharge, transac
     return (
         <PortalLayout title="Wallet">
             {notice && <div className="mb-4"><Alert tone={notice.tone}>{notice.text}</Alert></div>}
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                 <section className="ee-angle relative overflow-hidden border border-ee-cyan/30 bg-gradient-to-br from-ee-raised to-ee-surface p-6">
                     <div className="ee-grid-bg absolute inset-0 opacity-60" aria-hidden />
                     <div className="relative">

@@ -56,7 +56,7 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
     return (
         <AdminLayout title={profile.name}>
             <Link href="/admin/users" className="mb-4 inline-flex items-center gap-1 text-sm text-ee-muted hover:text-ee-cyan"><ArrowLeft className="size-4" />Users</Link>
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
                 <div className="space-y-6">
                     <Card title="Profile" actions={<Badge tone={statusTone(profile.status)}>{profile.status_label}</Badge>}>
                         <dl className="grid gap-3 text-sm sm:grid-cols-2">

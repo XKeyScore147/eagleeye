@@ -19,7 +19,7 @@ export default function Home({ wallet, application, recent_checks, recent_runs }
                     </Alert>
                 </div>
             )}
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                 <section className="ee-angle relative overflow-hidden border border-ee-cyan/30 bg-gradient-to-br from-ee-raised to-ee-surface p-6" aria-label="Wallet balance">
                     <div className="ee-grid-bg absolute inset-0 opacity-60" aria-hidden />
                     <div className="relative">

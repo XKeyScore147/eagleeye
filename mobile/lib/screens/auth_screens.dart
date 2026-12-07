@@ -53,6 +53,81 @@ class WelcomeScreen extends StatelessWidget {
   }
 }
 
+/// Shared layout for sign-in, sign-up and password reset: content centred on the screen,
+/// still scrollable when the keyboard is up or the text is large.
+class AuthShell extends StatelessWidget {
+  const AuthShell({super.key, required this.title, required this.subtitle, required this.children, this.footer, this.step});
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+  final Widget? footer;
+  final String? step;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0),
+      extendBodyBehindAppBar: true,
+      body: Stack(children: [
+        // A soft glow behind the logo.
+        Positioned(
+          top: -120,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: Container(
+              height: 360,
+              decoration: BoxDecoration(gradient: RadialGradient(colors: [Ee.cyan.withValues(alpha: 0.14), Ee.cyan.withValues(alpha: 0)])),
+            ),
+          ),
+        ),
+        SafeArea(
+          child: LayoutBuilder(
+            builder: (context, c) => SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: c.maxHeight - 32),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const Center(child: BrandMark(size: 40)),
+                      const SizedBox(height: 22),
+                      if (step != null) ...[
+                        Text(step!.toUpperCase(), textAlign: TextAlign.center, style: const TextStyle(color: Ee.cyan, fontSize: 11.5, letterSpacing: 1.6, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 6),
+                      ],
+                      Text(title, textAlign: TextAlign.center, style: Ee.display(26)),
+                      const SizedBox(height: 6),
+                      Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Ee.muted, fontSize: 14.5)),
+                      const SizedBox(height: 22),
+                      EeCard(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
+                      if (footer != null) ...[const SizedBox(height: 18), footer!],
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// "New to EagleEye? Create account" style link row.
+class _SwitchLink extends StatelessWidget {
+  const _SwitchLink({required this.text, required this.action, required this.onTap});
+  final String text, action;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text(text, style: const TextStyle(color: Ee.muted)),
+        TextButton(onPressed: onTap, child: Text(action)),
+      ]);
+}
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -65,13 +140,25 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false, _obscure = true;
   String? _error;
 
+  @override
+  void dispose() {
+    _id.dispose();
+    _pw.dispose();
+    super.dispose();
+  }
+
   Future<void> _submit() async {
+    if (_id.text.trim().isEmpty || _pw.text.isEmpty) {
+      setState(() => _error = 'Enter your email or mobile number and your password.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await SessionScope.read(context).login(_id.text, _pw.text);
+      await SessionScope.read(context).login(_id.text.trim(), _pw.text);
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } catch (e) {
       setState(() => _error = errorText(e));
@@ -82,25 +169,45 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Sign in')),
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(20), children: [
-          if (_error != null) ...[Notice(message: _error!), const SizedBox(height: 16)],
-          TextField(controller: _id, decoration: const InputDecoration(labelText: 'Email or mobile number'), keyboardType: TextInputType.emailAddress, autocorrect: false, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.username]),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _pw,
-            obscureText: _obscure,
-            onSubmitted: (_) => _submit(),
-            autofillHints: const [AutofillHints.password],
-            decoration: InputDecoration(labelText: 'Password', suffixIcon: IconButton(tooltip: _obscure ? 'Show password' : 'Hide password', icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscure = !_obscure))),
-          ),
-          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordScreen())), child: const Text('Forgot password?'))),
-          const SizedBox(height: 8),
-          BusyButton(label: 'Sign in', busy: _busy, onPressed: _submit),
-        ]),
+    return AuthShell(
+      title: 'Welcome back',
+      subtitle: 'Sign in to run checks and manage your wallet.',
+      footer: _SwitchLink(
+        text: 'New to EagleEye?',
+        action: 'Create account',
+        onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),
       ),
+      children: [
+        if (_error != null) ...[Notice(message: _error!), const SizedBox(height: 14)],
+        AutofillGroup(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(
+              controller: _id,
+              decoration: const InputDecoration(labelText: 'Email or mobile number', prefixIcon: Icon(Icons.alternate_email)),
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.username],
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _pw,
+              obscureText: _obscure,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+              autofillHints: const [AutofillHints.password],
+              decoration: InputDecoration(
+                labelText: 'Password',
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(tooltip: _obscure ? 'Show password' : 'Hide password', icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscure = !_obscure)),
+              ),
+            ),
+          ]),
+        ),
+        Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initial: _id.text.trim()))), child: const Text('Forgot password?'))),
+        const SizedBox(height: 4),
+        BusyButton(label: 'Sign in', busy: _busy, onPressed: _submit),
+      ],
     );
   }
 }
@@ -147,52 +254,103 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   @override
+  void dispose() {
+    for (final c in [_name, _email, _mobile, _pw]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = SessionScope.of(context).settings;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(20), children: [
-          const Text('Step 1 of 5 · Account details', style: TextStyle(color: Ee.muted)),
-          const SizedBox(height: 16),
-          if (_error != null) ...[Notice(message: _error!), const SizedBox(height: 16)],
-          TextField(controller: _name, decoration: InputDecoration(labelText: 'Full name (as on your ID)', errorText: _fields['name']), textCapitalization: TextCapitalization.words, autofillHints: const [AutofillHints.name]),
-          const SizedBox(height: 14),
-          TextField(controller: _email, decoration: InputDecoration(labelText: 'Email', errorText: _fields['email']), keyboardType: TextInputType.emailAddress, autocorrect: false, autofillHints: const [AutofillHints.email]),
-          const SizedBox(height: 14),
-          TextField(controller: _mobile, decoration: InputDecoration(labelText: 'Mobile number', prefixText: '+91 ', errorText: _fields['mobile']), keyboardType: TextInputType.phone, autofillHints: const [AutofillHints.telephoneNumberNational]),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _pw,
-            obscureText: _obscure,
-            autofillHints: const [AutofillHints.newPassword],
-            decoration: InputDecoration(labelText: 'Password', helperText: 'At least 8 characters, with letters and numbers', errorText: _fields['password'], suffixIcon: IconButton(tooltip: 'Show password', icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscure = !_obscure))),
-          ),
-          const SizedBox(height: 10),
-          CheckboxListTile(
-            value: _accept,
-            onChanged: (v) => setState(() => _accept = v ?? false),
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: EdgeInsets.zero,
-            title: const Text('I accept the Terms of Use and Privacy Policy.', style: TextStyle(fontSize: 14)),
-            subtitle: _fields['terms'] != null ? Text(_fields['terms']!, style: const TextStyle(color: Ee.rose, fontSize: 12)) : null,
-          ),
-          Wrap(spacing: 8, children: [
-            if (s != null) TextButton(onPressed: () => launchUrl(Uri.parse(s.termsUrl)), child: const Text('Read terms')),
-            if (s != null) TextButton(onPressed: () => launchUrl(Uri.parse(s.privacyUrl)), child: const Text('Read privacy policy')),
-          ]),
-          const SizedBox(height: 12),
-          BusyButton(label: 'Create account', busy: _busy, onPressed: _submit),
-          const SizedBox(height: 10),
-          const Text('Next you will verify your email and mobile, add an ID and tell us how you will use EagleEye. Accounts are reviewed before checks can be run.', style: TextStyle(color: Ee.muted, fontSize: 12.5)),
-        ]),
+    final closed = s != null && !s.registrationsOpen;
+    return AuthShell(
+      step: 'Step 1 of 4',
+      title: 'Create your account',
+      subtitle: 'Takes about 3 minutes. Keep your ID handy.',
+      footer: _SwitchLink(
+        text: 'Already have an account?',
+        action: 'Sign in',
+        onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
       ),
+      children: [
+        if (closed) ...[const Notice(tone: Tone.amber, title: 'Sign-ups are paused', message: 'New accounts cannot be created right now. Please try again later.'), const SizedBox(height: 14)],
+        if (_error != null) ...[Notice(message: _error!), const SizedBox(height: 14)],
+        AutofillGroup(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(controller: _name, textInputAction: TextInputAction.next, decoration: InputDecoration(labelText: 'Full name (as on your ID)', prefixIcon: const Icon(Icons.person_outline), errorText: _fields['name']), textCapitalization: TextCapitalization.words, autofillHints: const [AutofillHints.name]),
+            const SizedBox(height: 14),
+            TextField(controller: _email, textInputAction: TextInputAction.next, decoration: InputDecoration(labelText: 'Email', prefixIcon: const Icon(Icons.mail_outline), errorText: _fields['email']), keyboardType: TextInputType.emailAddress, autocorrect: false, autofillHints: const [AutofillHints.email]),
+            const SizedBox(height: 14),
+            TextField(controller: _mobile, textInputAction: TextInputAction.next, decoration: InputDecoration(labelText: 'Mobile number', prefixIcon: const Icon(Icons.phone_iphone), prefixText: '+91 ', errorText: _fields['mobile']), keyboardType: TextInputType.phone, autofillHints: const [AutofillHints.telephoneNumberNational]),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _pw,
+              obscureText: _obscure,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.newPassword],
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Password',
+                prefixIcon: const Icon(Icons.lock_outline),
+                errorText: _fields['password'],
+                suffixIcon: IconButton(tooltip: _obscure ? 'Show password' : 'Hide password', icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscure = !_obscure)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _PasswordRules(password: _pw.text),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        CheckboxListTile(
+          value: _accept,
+          onChanged: (v) => setState(() => _accept = v ?? false),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          title: const Text('I accept the Terms of Use and Privacy Policy.', style: TextStyle(fontSize: 14)),
+          subtitle: _fields['terms'] != null ? Text(_fields['terms']!, style: const TextStyle(color: Ee.rose, fontSize: 12)) : null,
+        ),
+        if (s != null)
+          Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
+            TextButton(onPressed: () => launchUrl(Uri.parse(s.termsUrl)), child: const Text('Read terms')),
+            TextButton(onPressed: () => launchUrl(Uri.parse(s.privacyUrl)), child: const Text('Read privacy policy')),
+          ]),
+        const SizedBox(height: 8),
+        BusyButton(label: 'Create account', busy: _busy, onPressed: closed ? null : _submit),
+        const SizedBox(height: 12),
+        const Text('Next: verify your email and mobile, upload your ID proof and tell us how you will use EagleEye. Our team reviews every account.', textAlign: TextAlign.center, style: TextStyle(color: Ee.muted, fontSize: 12.5)),
+      ],
     );
   }
 }
 
+/// Live checklist for the password rules.
+class _PasswordRules extends StatelessWidget {
+  const _PasswordRules({required this.password});
+  final String password;
+  @override
+  Widget build(BuildContext context) {
+    Widget rule(bool ok, String text) => Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(ok ? Icons.check_circle : Icons.radio_button_unchecked, size: 15, color: ok ? Ee.green : Ee.faint),
+            const SizedBox(width: 4),
+            Text(text, style: TextStyle(fontSize: 12.5, color: ok ? Ee.text : Ee.muted)),
+          ]),
+        );
+    return Wrap(runSpacing: 4, children: [
+      rule(password.length >= 8, '8+ characters'),
+      rule(RegExp(r'[A-Za-z]').hasMatch(password), 'a letter'),
+      rule(RegExp(r'\d').hasMatch(password), 'a number'),
+    ]);
+  }
+}
+
 class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({super.key});
+  const ForgotPasswordScreen({super.key, this.initial = ''});
+  final String initial;
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
@@ -216,48 +374,83 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
+  bool _obscure = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _id.text = widget.initial;
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_id, _code, _pw]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final api = SessionScope.read(context).api;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Reset password')),
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(20), children: [
-          if (_error != null) ...[Notice(message: _error!), const SizedBox(height: 16)],
-          if (_info != null) ...[Notice(message: _info!, tone: Tone.cyan), const SizedBox(height: 16)],
-          TextField(controller: _id, enabled: !_sent, decoration: const InputDecoration(labelText: 'Email or mobile number'), keyboardType: TextInputType.emailAddress, autocorrect: false),
-          const SizedBox(height: 14),
-          if (!_sent)
-            BusyButton(
-              label: 'Send reset code',
-              busy: _busy,
-              onPressed: () => _run(() async {
+    return AuthShell(
+      title: _sent ? 'Check your messages' : 'Reset your password',
+      subtitle: _sent ? 'Enter the code we sent and choose a new password.' : 'We will send a code to your email or mobile.',
+      footer: _SwitchLink(text: 'Remembered it?', action: 'Back to sign in', onTap: () => Navigator.pop(context)),
+      children: [
+        if (_error != null) ...[Notice(message: _error!), const SizedBox(height: 14)],
+        if (_info != null) ...[Notice(message: _info!, tone: Tone.cyan), const SizedBox(height: 14)],
+        TextField(controller: _id, enabled: !_sent, decoration: const InputDecoration(labelText: 'Email or mobile number', prefixIcon: Icon(Icons.alternate_email)), keyboardType: TextInputType.emailAddress, autocorrect: false),
+        const SizedBox(height: 14),
+        if (!_sent)
+          BusyButton(
+            label: 'Send reset code',
+            busy: _busy,
+            onPressed: () {
+              if (_id.text.trim().isEmpty) {
+                setState(() => _error = 'Enter your email or mobile number.');
+                return;
+              }
+              _run(() async {
                 await api.post('/auth/password/forgot', {'identifier': _id.text.trim()});
                 setState(() {
                   _sent = true;
-                  _info = 'If an account matches, we sent a code. Enter it below with your new password.';
+                  _info = 'If an account matches, we sent a code.';
                 });
-              }),
-            )
-          else ...[
-            TextField(controller: _code, decoration: const InputDecoration(labelText: 'Code'), keyboardType: TextInputType.number, style: Ee.mono(18)),
-            const SizedBox(height: 14),
-            TextField(controller: _pw, obscureText: true, decoration: const InputDecoration(labelText: 'New password', helperText: 'At least 8 characters, with letters and numbers')),
-            const SizedBox(height: 16),
-            BusyButton(
-              label: 'Set new password',
-              busy: _busy,
-              onPressed: () => _run(() async {
-                final nav = Navigator.of(context);
-                final messenger = ScaffoldMessenger.of(context);
-                await api.post('/auth/password/reset', {'identifier': _id.text.trim(), 'code': _code.text.trim(), 'password': _pw.text});
-                messenger.showSnackBar(const SnackBar(content: Text('Password updated. Sign in with your new password.')));
-                nav.pop();
-              }),
+              });
+            },
+          )
+        else ...[
+          TextField(controller: _code, decoration: const InputDecoration(labelText: 'Code', prefixIcon: Icon(Icons.pin_outlined)), keyboardType: TextInputType.number, autofillHints: const [AutofillHints.oneTimeCode], style: Ee.mono(18)),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _pw,
+            obscureText: _obscure,
+            onChanged: (_) => setState(() {}),
+            autofillHints: const [AutofillHints.newPassword],
+            decoration: InputDecoration(
+              labelText: 'New password',
+              prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(tooltip: _obscure ? 'Show password' : 'Hide password', icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscure = !_obscure)),
             ),
-          ],
-        ]),
-      ),
+          ),
+          const SizedBox(height: 8),
+          _PasswordRules(password: _pw.text),
+          const SizedBox(height: 16),
+          BusyButton(
+            label: 'Set new password',
+            busy: _busy,
+            onPressed: () => _run(() async {
+              final nav = Navigator.of(context);
+              final messenger = ScaffoldMessenger.of(context);
+              await api.post('/auth/password/reset', {'identifier': _id.text.trim(), 'code': _code.text.trim(), 'password': _pw.text});
+              messenger.showSnackBar(const SnackBar(content: Text('Password updated. Sign in with your new password.')));
+              nav.pop();
+            }),
+          ),
+          TextButton(onPressed: _busy ? null : () => setState(() { _sent = false; _info = null; }), child: const Text('Use a different email or mobile')),
+        ],
+      ],
     );
   }
 }

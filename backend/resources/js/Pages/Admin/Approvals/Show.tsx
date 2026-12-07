@@ -27,7 +27,7 @@ export default function Show({ applicant, application, documents, requirements, 
     return (
         <AdminLayout title={applicant.name}>
             <Link href="/admin/approvals" className="mb-4 inline-flex items-center gap-1 text-sm text-ee-muted hover:text-ee-cyan"><ArrowLeft className="size-4" />Approvals</Link>
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
                 <div className="space-y-6">
                     <Card title="Applicant" actions={<Badge tone={statusTone(applicant.status)}>{applicant.status_label}</Badge>}>
                         <dl className="grid gap-4 text-sm sm:grid-cols-2">

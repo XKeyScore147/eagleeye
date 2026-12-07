@@ -313,7 +313,7 @@ class _LedgerRow extends StatelessWidget {
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${e.isCredit ? '+' : '−'}${e.amount.formatted}', style: Ee.display(15, color: e.isCredit ? Ee.green : Ee.text)),
+            Text('${e.isCredit ? '+' : '−'}${e.amount.formatted.replaceFirst(RegExp(r'^[-−]'), '')}', style: Ee.display(15, color: e.isCredit ? Ee.green : Ee.text)),
             Text('Bal ${e.balanceAfter.formatted}', style: const TextStyle(color: Ee.muted, fontSize: 11.5)),
           ]),
         ]),

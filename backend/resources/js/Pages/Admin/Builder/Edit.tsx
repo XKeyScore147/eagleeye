@@ -403,7 +403,7 @@ function FormStep({ draft, readOnly, types, masks, update }: { draft: Version; r
         <div className="space-y-6">
             <Card title="Form fields" actions={!readOnly && <Button size="sm" onClick={() => update((d) => { d.form_schema = { fields: [...(d.form_schema?.fields ?? []), { key: `field_${fields.length + 1}`, label: 'New field', type: 'text', required: true } as any] }; setSel(fields.length); })}><Plus className="size-4" />Add field</Button>}>
                 {fields.length === 0 ? <p className="text-sm text-ee-muted">No fields yet. Import a cURL and turn sample values into fields, or add one.</p> : (
-                    <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
                         <ul className="space-y-1">
                             {fields.map((x, i) => (
                                 <li key={i} className={cx('flex items-center gap-1 rounded-ee border px-2 py-1.5 text-sm', i === sel ? 'border-ee-cyan/60 bg-ee-cyan/5' : 'border-ee-border')}>

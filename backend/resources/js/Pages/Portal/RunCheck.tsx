@@ -76,7 +76,7 @@ export default function RunCheck({ check: initial, wallet }: { check: CheckDetai
     return (
         <PortalLayout title={check.name}>
             <Link href="/checks" className="mb-4 inline-flex items-center gap-1 text-sm text-ee-muted hover:text-ee-cyan"><ArrowLeft className="size-4" />All checks</Link>
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="space-y-5">
                     <header className="flex items-start gap-4">
                         <span className="flex size-12 shrink-0 items-center justify-center rounded-ee border border-ee-cyan/30 bg-ee-cyan/10 text-ee-cyan"><CheckIcon name={check.icon} className="size-6" /></span>
