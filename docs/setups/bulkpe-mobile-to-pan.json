@@ -1,0 +1,65 @@
+{
+  "price_rupees": 5,
+  "request_config": {
+    "method": "POST",
+    "url": "https://api.bulkpe.in/client/fetchpanfrommobile",
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer {{credential.authorization}}"
+    },
+    "query": {},
+    "body_type": "json",
+    "body": {
+      "reference": "{{meta.reference}}",
+      "name": "{{input.name}}",
+      "mobile": "{{input.mobile}}"
+    },
+    "timeout_seconds": 30,
+    "allow_redirects": false
+  },
+  "form_schema": {
+    "fields": [
+      {
+        "key": "mobile",
+        "label": "Mobile number",
+        "type": "number_text",
+        "required": true,
+        "placeholder": "9876543210",
+        "min_length": 10,
+        "max_length": 10,
+        "pattern": "^[6-9][0-9]{9}$",
+        "pattern_message": "Enter a 10-digit Indian mobile number.",
+        "mask": "last4"
+      },
+      {
+        "key": "name",
+        "label": "Full name",
+        "type": "text",
+        "required": true,
+        "placeholder": "Full name of the mobile owner",
+        "min_length": 2,
+        "max_length": 100,
+        "mask": "none"
+      }
+    ]
+  },
+  "response_schema": {
+    "reference_path": "$.data.reference",
+    "fields": [
+      { "key": "name", "path": "$.data.name", "label": "Name on PAN", "format": "title", "mask": "none", "outcomes": ["verified"] },
+      { "key": "pan", "path": "$.data.pan_number", "label": "PAN", "format": "uppercase", "mask": "none", "copyable": true, "outcomes": ["verified"] },
+      { "key": "mobile", "path": "$.data.mobile_no", "label": "Mobile number", "format": "text", "mask": "last4", "outcomes": ["verified"] }
+    ],
+    "repeatables": []
+  },
+  "outcome_rules": [
+    { "outcome": "verified", "match": "all", "conditions": [
+      { "path": "$.status", "op": "equals", "value": true },
+      { "path": "$.data.pan_number", "op": "exists" }
+    ] },
+    { "outcome": "no_match", "match": "all", "conditions": [
+      { "path": "$.status", "op": "equals", "value": true },
+      { "path": "$.data.pan_number", "op": "missing" }
+    ] }
+  ]
+}
