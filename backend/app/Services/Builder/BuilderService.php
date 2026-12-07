@@ -27,6 +27,7 @@ class BuilderService
         private readonly OutcomeEvaluator $evaluator,
         private readonly ResultMapper $mapper,
         private readonly VerificationService $verifications,
+        private readonly FieldInference $inference,
     ) {}
 
     public function createCheck(array $data, Admin $admin): VerificationCheck
@@ -87,7 +88,7 @@ class BuilderService
      * Import a cURL command into the draft. Secrets found in it are stored in an encrypted
      * credential record (new, or merged into the chosen one) and replaced by placeholders.
      */
-    public function importCurl(VerificationCheckVersion $draft, string $command, string $environment, ?int $credentialId, Admin $admin): array
+    public function importCurl(VerificationCheckVersion $draft, string $command, string $environment, ?int $credentialId, Admin $admin, bool $generateForm = true): array
     {
         $this->assertDraft($draft);
         $parsed = $this->importer->parse($command);
@@ -109,8 +110,16 @@ class BuilderService
             Audit::record('credential.secrets_imported', $credential, ['keys' => array_keys($parsed['secrets'])], $admin);
         }
 
+        $request = $parsed['request'];
+        $formSchema = $draft->form_schema ?? ['fields' => []];
+        $generated = [];
+        if ($generateForm) {
+            [$request, $formSchema, $generated] = $this->generateForm($request, $formSchema, $parsed['candidate_inputs']);
+        }
+
         $draft->update([
-            'request_config' => $parsed['request'] + ['mock_fixture' => $draft->request_config['mock_fixture'] ?? 'generic'],
+            'request_config' => $request + ['mock_fixture' => $draft->request_config['mock_fixture'] ?? 'generic'],
+            'form_schema' => $formSchema,
             $environment === 'production' ? 'production_credential_id' : 'test_credential_id' => $credential->id,
             'import_source_redacted' => $parsed['redacted_source'],
             'import_warnings' => $parsed['warnings'],
@@ -120,8 +129,61 @@ class BuilderService
             'version' => $draft->fresh(),
             'warnings' => $parsed['warnings'],
             'candidate_inputs' => $parsed['candidate_inputs'],
+            'generated' => $generated,
             'credential' => ['id' => $credential->id, 'name' => $credential->name, 'keys' => $credential->secretKeys()],
         ];
+    }
+
+    /**
+     * Turn the sample's literal values into form fields: each becomes {{input.key}} in the request,
+     * per-request ids become {{meta.reference}}, and fixed settings are left untouched.
+     * Existing fields with the same key are reused, never duplicated or overwritten.
+     *
+     * @return array{0: array, 1: array, 2: list<array{location: string, action: string, key?: string, label?: string}>}
+     */
+    private function generateForm(array $request, array $formSchema, array $candidates): array
+    {
+        $fields = $formSchema['fields'] ?? [];
+        $byKey = array_column($fields, null, 'key');
+        $summary = [];
+
+        foreach ($candidates as $c) {
+            [$where, $path] = explode('.', $c['location'], 2);
+            $leaf = str_contains($path, '.') ? substr($path, strrpos($path, '.') + 1) : $path;
+            $sample = $where === 'query' ? ($request['query'][$path] ?? $c['sample']) : data_get($request['body'], $path, $c['sample']);
+            $decision = $this->inference->infer($leaf, $sample);
+
+            if ($decision['kind'] === 'constant') {
+                $summary[] = ['location' => $c['location'], 'action' => 'constant'];
+
+                continue;
+            }
+            if ($decision['kind'] === 'reference') {
+                $placeholder = '{{meta.reference}}';
+                $summary[] = ['location' => $c['location'], 'action' => 'reference'];
+            } else {
+                $key = trim(preg_replace('/[^a-z0-9]+/', '_', strtolower($leaf)), '_') ?: 'value';
+                if (is_numeric($key[0])) {
+                    $key = 'field_'.$key;
+                }
+                if (! isset($byKey[$key])) {
+                    $byKey[$key] = array_filter(['key' => $key] + $decision['field'], fn ($v) => $v !== null);
+                    $fields[] = $byKey[$key];
+                    $summary[] = ['location' => $c['location'], 'action' => 'field', 'key' => $key, 'label' => $byKey[$key]['label'] ?? $key];
+                } else {
+                    $summary[] = ['location' => $c['location'], 'action' => 'existing_field', 'key' => $key, 'label' => $byKey[$key]['label'] ?? $key];
+                }
+                $placeholder = '{{input.'.$key.'}}';
+            }
+
+            if ($where === 'query') {
+                $request['query'][$path] = $placeholder;
+            } else {
+                data_set($request['body'], $path, $placeholder);
+            }
+        }
+
+        return [$request, ['fields' => array_values($fields)] + $formSchema, $summary];
     }
 
     public function saveDraft(VerificationCheckVersion $draft, array $data): VerificationCheckVersion

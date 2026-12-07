@@ -34,21 +34,7 @@ class HttpProviderTransport implements ProviderTransport
             $pending = Http::withHeaders($request['headers'])
                 ->timeout($request['timeout_seconds'])
                 ->connectTimeout(min(5, $request['timeout_seconds']))
-                ->withOptions([
-                    'allow_redirects' => false,
-                    'verify' => true,
-                    'curl' => [CURLOPT_RESOLVE => [$check['host'].':443:'.$check['ips'][0]], CURLOPT_PROTOCOLS => CURLPROTO_HTTPS],
-                    'on_headers' => function (ResponseInterface $r) use ($maxBytes) {
-                        if ((int) $r->getHeaderLine('Content-Length') > $maxBytes) {
-                            throw new \OverflowException('response_too_large');
-                        }
-                    },
-                    'progress' => function ($dlTotal, $dlNow) use ($maxBytes) {
-                        if ($dlNow > $maxBytes) {
-                            throw new \OverflowException('response_too_large');
-                        }
-                    },
-                ]);
+                ->withOptions(self::guzzleOptions($check['host'], $check['ips'][0], $maxBytes));
 
             try {
                 $options = match ($hop === 0 ? $request['body_type'] : 'none') {
@@ -69,6 +55,11 @@ class HttpProviderTransport implements ProviderTransport
                 return ProviderResponse::failure('connection', $this->ms($started), 'Provider request failed.');
             } catch (\OverflowException) {
                 return ProviderResponse::failure('response_too_large', $this->ms($started), 'Provider response exceeded the size limit.');
+            } catch (\Throwable $e) {
+                // Never let a client-side error surface as a 500: report it as a failed, uncharged attempt.
+                report($e);
+
+                return ProviderResponse::failure('connection', $this->ms($started), 'Provider request could not be sent.');
             }
 
             if (in_array($response->status(), [301, 302, 303, 307, 308], true) && $hop < $hops) {
@@ -93,6 +84,32 @@ class HttpProviderTransport implements ProviderTransport
         }
 
         return ProviderResponse::failure('redirect_blocked', $this->ms($started), 'Too many redirects.');
+    }
+
+    /**
+     * Guzzle request options: HTTPS only, connection pinned to the checked IP address, size-capped.
+     * Uses Guzzle's own "protocols" option; Guzzle 8.6+ rejects raw CURLOPT_PROTOCOLS.
+     */
+    public static function guzzleOptions(string $host, string $ip, int $maxBytes): array
+    {
+        $pinned = str_contains($ip, ':') ? '['.$ip.']' : $ip;
+
+        return [
+            'allow_redirects' => false,
+            'verify' => true,
+            'protocols' => ['https'],
+            'curl' => [CURLOPT_RESOLVE => [$host.':443:'.$pinned]],
+            'on_headers' => function (ResponseInterface $r) use ($maxBytes) {
+                if ((int) $r->getHeaderLine('Content-Length') > $maxBytes) {
+                    throw new \OverflowException('response_too_large');
+                }
+            },
+            'progress' => function ($dlTotal, $dlNow) use ($maxBytes) {
+                if ($dlNow > $maxBytes) {
+                    throw new \OverflowException('response_too_large');
+                }
+            },
+        ];
     }
 
     private function ms(int $started): int

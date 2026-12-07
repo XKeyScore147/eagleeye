@@ -88,14 +88,15 @@ class BuilderController extends Controller
             'curl' => ['required', 'string', 'max:20000'],
             'environment' => ['required', 'in:test,production'],
             'credential_id' => ['nullable', 'exists:provider_credentials,id'],
+            'generate_form' => ['sometimes', 'boolean'],
         ]);
         try {
-            $res = $this->builder->importCurl($version, $data['curl'], $data['environment'], $data['credential_id'] ?? null, $request->user('admin'));
+            $res = $this->builder->importCurl($version, $data['curl'], $data['environment'], $data['credential_id'] ?? null, $request->user('admin'), $request->boolean('generate_form', true));
         } catch (\InvalidArgumentException $e) {
             return response()->json(['error' => ['code' => 'curl_invalid', 'message' => $e->getMessage()]], 422);
         }
 
-        return response()->json(['version' => $this->presentVersion($res['version']), 'warnings' => $res['warnings'], 'candidate_inputs' => $res['candidate_inputs'], 'credential' => $res['credential']]);
+        return response()->json(['version' => $this->presentVersion($res['version']), 'warnings' => $res['warnings'], 'candidate_inputs' => $res['candidate_inputs'], 'generated' => $res['generated'], 'credential' => $res['credential']]);
     }
 
     public function saveDraft(Request $request, VerificationCheckVersion $version)

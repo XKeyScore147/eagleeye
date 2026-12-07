@@ -30,7 +30,7 @@ curl --location --request POST 'https://api.gst-provider.example/v2/gstin/verify
   -H 'X-Client-Id: client-abc' \
   --data-raw '{"gstin": "27AAPFU0939F1ZV", "consent": "Y"}'
 CURL;
-        $import = $this->postJson("/admin/api-builder/versions/{$draft->id}/import-curl", ['curl' => $curl, 'environment' => 'test'])->assertOk();
+        $import = $this->postJson("/admin/api-builder/versions/{$draft->id}/import-curl", ['curl' => $curl, 'environment' => 'test', 'generate_form' => false])->assertOk();
         $import->assertJsonPath('version.request_config.headers.Authorization', 'Bearer {{credential.authorization}}')
             ->assertJsonPath('version.request_config.body.gstin', '27AAPFU0939F1ZV')
             ->assertJsonPath('version.request_config.query.mode', 'basic')

@@ -147,7 +147,7 @@ export default function Edit(props: Props) {
                 <div className="min-w-0 space-y-6">
                     {step === 'details' && <DetailsStep check={check} categories={categories} />}
                     {!draft && step !== 'details' && <Card><p className="text-sm text-ee-muted">This check has no versions yet.</p><Button className="mt-3" onClick={() => router.post(`/admin/api-builder/${check.id}/drafts`)}>Create draft</Button></Card>}
-                    {draft && step === 'import' && <ImportStep draft={draft} readOnly={readOnly} credentials={credentials} onImported={(v) => { setDraft(v); setDirty(false); setStep('request'); router.reload({ only: ['credentials', 'problems'] }); }} update={update} />}
+                    {draft && step === 'import' && <ImportStep draft={draft} readOnly={readOnly} credentials={credentials} onImported={(v) => { setDraft(v); setDirty(false); router.reload({ only: ['credentials', 'problems'] }); }} onNext={() => setStep('request')} update={update} />}
                     {draft && step === 'request' && <RequestStep draft={draft} readOnly={readOnly} credentials={credentials} update={update} />}
                     {draft && step === 'form' && <FormStep draft={draft} readOnly={readOnly} types={meta.field_types} masks={meta.masks} update={update} />}
                     {draft && step === 'response' && <ResponseStep draft={draft} readOnly={readOnly} paths={paths} formats={meta.formats} masks={meta.masks} ops={meta.ops} update={update} />}
@@ -176,19 +176,22 @@ function DetailsStep({ check, categories }: { check: Props['check']; categories:
 }
 
 /* ───────────── Step 2: import cURL ───────────── */
-function ImportStep({ draft, readOnly, credentials, onImported, update }: { draft: Version; readOnly: boolean; credentials: Credential[]; onImported: (v: Version) => void; update: (fn: (d: Version) => void) => void }) {
+type Generated = { location: string; action: 'field' | 'existing_field' | 'reference' | 'constant'; key?: string; label?: string };
+
+function ImportStep({ draft, readOnly, credentials, onImported, onNext, update }: { draft: Version; readOnly: boolean; credentials: Credential[]; onImported: (v: Version) => void; onNext: () => void; update: (fn: (d: Version) => void) => void }) {
     const [curl, setCurl] = useState('');
     const [env, setEnv] = useState<'test' | 'production'>('test');
     const [credentialId, setCredentialId] = useState<string>('');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState<string | null>(null);
-    const [result, setResult] = useState<{ warnings: string[]; candidate_inputs: { location: string; sample: string }[] } | null>(null);
+    const [generate, setGenerate] = useState(true);
+    const [result, setResult] = useState<{ warnings: string[]; candidate_inputs: { location: string; sample: string }[]; generated: Generated[] } | null>(null);
 
     const run = async () => {
         setBusy(true); setErr(null);
         try {
-            const { data } = await adminApi.post(`/admin/api-builder/versions/${draft.id}/import-curl`, { curl, environment: env, credential_id: credentialId || null });
-            setResult({ warnings: data.warnings, candidate_inputs: data.candidate_inputs });
+            const { data } = await adminApi.post(`/admin/api-builder/versions/${draft.id}/import-curl`, { curl, environment: env, credential_id: credentialId || null, generate_form: generate });
+            setResult({ warnings: data.warnings, candidate_inputs: data.candidate_inputs, generated: data.generated ?? [] });
             setCurl(''); // the raw command may contain secrets; it is not kept in the browser
             onImported(data.version);
         } catch (e: any) {
@@ -215,6 +218,7 @@ function ImportStep({ draft, readOnly, credentials, onImported, update }: { draf
                     <Field label="These keys are for" htmlFor="env"><Select id="env" value={env} onChange={(e) => setEnv(e.target.value as any)} disabled={readOnly}><option value="test">Test environment</option><option value="production">Production environment</option></Select></Field>
                     <Field label="Store secrets in" htmlFor="cred"><Select id="cred" value={credentialId} onChange={(e) => setCredentialId(e.target.value)} disabled={readOnly}><option value="">New credential</option>{credentials.filter((c) => c.environment === env).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
                 </div>
+                <div className="mt-4"><Checkbox label="Build the customer form from the sample values (recommended)" checked={generate} onChange={(v) => !readOnly && setGenerate(v)} /></div>
                 {err && <div className="mt-3"><Alert tone="rose">{err}</Alert></div>}
                 <div className="mt-4 flex justify-end"><Button onClick={run} loading={busy} disabled={readOnly || curl.trim().length < 10}><Upload className="size-4" />Import</Button></div>
             </Card>
@@ -225,7 +229,30 @@ function ImportStep({ draft, readOnly, credentials, onImported, update }: { draf
                 </Alert>
             ) : null}
 
-            {result && result.candidate_inputs.length > 0 && (
+            {result && result.generated.length > 0 && (
+                <Card title="What the import did">
+                    <p className="mb-3 text-sm text-ee-muted">Each sample value now comes from the form, from EagleEye, or stays fixed. Sample values are not copied into the form. Review labels and validation in <strong>Build form</strong>.</p>
+                    <Table head={['Location', 'Now sent as', '']}>
+                        {result.generated.map((g) => {
+                            const sample = result.candidate_inputs.find((c) => c.location === g.location);
+                            return (
+                                <tr key={g.location}>
+                                    <Td mono>{g.location}</Td>
+                                    <Td>
+                                        {g.action === 'field' && <>New form field <strong>{g.label}</strong> <Mono>{`{{input.${g.key}}}`}</Mono></>}
+                                        {g.action === 'existing_field' && <>Existing field <strong>{g.label}</strong> <Mono>{`{{input.${g.key}}}`}</Mono></>}
+                                        {g.action === 'reference' && <>EagleEye check reference, unique for every check <Mono>{'{{meta.reference}}'}</Mono></>}
+                                        {g.action === 'constant' && <>Fixed value, sent as in the sample</>}
+                                    </Td>
+                                    <Td>{g.action === 'constant' && sample && <Button size="sm" variant="secondary" onClick={() => makeField(sample)} disabled={readOnly}>Make form field</Button>}</Td>
+                                </tr>
+                            );
+                        })}
+                    </Table>
+                </Card>
+            )}
+
+            {result && result.generated.length === 0 && result.candidate_inputs.length > 0 && (
                 <Card title="Turn sample values into form fields">
                     <p className="mb-3 text-sm text-ee-muted">These literal values look like things the user should type. Make a field and EagleEye replaces the value with that field's input.</p>
                     <Table head={['Location', 'Sample value', '']}>
@@ -234,6 +261,13 @@ function ImportStep({ draft, readOnly, credentials, onImported, update }: { draf
                         ))}
                     </Table>
                 </Card>
+            )}
+
+            {result && (
+                <div className="flex items-center justify-between gap-3 rounded-ee border border-ee-border bg-ee-surface p-4">
+                    <p className="flex items-center gap-2 text-sm"><CheckCircle2 className="size-4 text-ee-green" />Imported. Next, check the request and choose the credentials.</p>
+                    <Button onClick={onNext}>Continue<ChevronRight className="size-4" /></Button>
+                </div>
             )}
 
             {draft.import_source_redacted && (
