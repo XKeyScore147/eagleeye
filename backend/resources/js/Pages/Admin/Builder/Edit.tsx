@@ -5,6 +5,7 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import CheckIcon from '@/Components/CheckIcon';
 import DynamicForm from '@/Components/DynamicForm';
 import MobileFrame from '@/Components/MobileFrame';
+import ResponseExplorer, { ExplorerField, ExplorerRule, ExplorerSchema, ExplorerTable } from '@/Components/ResponseExplorer';
 import { OutcomeHeader, ResultFields } from '@/Components/ResultView';
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Mono, Select, Table, Tabs, Td, Textarea, cx } from '@/Components/ui';
 import { adminApi, apiError } from '@/lib/api';
@@ -15,14 +16,14 @@ import { CheckDetailsFields } from './Index';
 type Json = any;
 type Condition = { path: string; op: string; value?: Json };
 type Rule = { outcome: 'verified' | 'no_match' | 'failed'; match: 'all' | 'any'; conditions: Condition[] };
-type RespField = { key: string; path: string; label: string; format: string; mask: string; outcomes: string[]; copyable?: boolean; show_when?: Condition | null };
+type RespField = { key: string; path: string; label: string; section?: string; format: string; mask: string; outcomes: string[]; copyable?: boolean; show_when?: Condition | null };
 type Version = {
     id: number; version: number; status: 'draft' | 'published' | 'archived';
     request_config: Json; form_schema: { fields: (FormField & Record<string, any>)[] } | null;
     response_schema: { reference_path?: string; fields: RespField[]; repeatables: Json[] } | null;
     outcome_rules: Rule[] | null; consent: { required: boolean; version: string; text: string; purpose_required: boolean } | null;
     test_credential_id: number | null; production_credential_id: number | null;
-    sample_responses: Record<string, { status: number; body: Json; saved_at: string }>;
+    sample_responses: Record<string, { status: number; body: Json; saved_at: string; source?: string }>;
     import_source_redacted: string | null; import_warnings: string[]; public_form: FormField[];
 };
 type Credential = { id: number; name: string; environment: 'test' | 'production'; keys: string[]; allowed_hosts: string[] };
@@ -49,9 +50,9 @@ const STEPS = [
     { id: 'import', label: 'Import cURL' },
     { id: 'request', label: 'Request & credentials' },
     { id: 'form', label: 'Build form' },
-    { id: 'response', label: 'Map response' },
+    { id: 'test', label: 'Test call' },
+    { id: 'response', label: 'Choose what to show' },
     { id: 'outcomes', label: 'Outcome rules' },
-    { id: 'test', label: 'Test' },
     { id: 'publish', label: 'Publish & versions' },
 ] as const;
 type Step = (typeof STEPS)[number]['id'];
@@ -150,9 +151,11 @@ export default function Edit(props: Props) {
                     {draft && step === 'import' && <ImportStep draft={draft} readOnly={readOnly} credentials={credentials} onImported={(v) => { setDraft(v); setDirty(false); router.reload({ only: ['credentials', 'problems'] }); }} onNext={() => setStep('request')} update={update} />}
                     {draft && step === 'request' && <RequestStep draft={draft} readOnly={readOnly} credentials={credentials} update={update} />}
                     {draft && step === 'form' && <FormStep draft={draft} readOnly={readOnly} types={meta.field_types} masks={meta.masks} update={update} />}
-                    {draft && step === 'response' && <ResponseStep draft={draft} readOnly={readOnly} paths={paths} formats={meta.formats} masks={meta.masks} ops={meta.ops} update={update} />}
+                    {draft && step === 'response' && <ResponseStep draft={draft} readOnly={readOnly} paths={paths} formats={meta.formats} masks={meta.masks} ops={meta.ops} update={update} onGoToTest={() => setStep('test')} />}
                     {draft && step === 'outcomes' && <OutcomeStep draft={draft} readOnly={readOnly} paths={paths} ops={meta.ops} update={update} />}
-                    {draft && step === 'test' && <TestStep draft={draft} defaultEnv={meta.environment} beforeRun={save} onPaths={(p) => setPaths((old) => Array.from(new Set([...old, ...p])).sort())} onSaved={() => router.reload({ only: ['version'] })} />}
+                    {draft && step === 'test' && <TestStep draft={draft} defaultEnv={meta.environment} beforeRun={save} onPaths={(p) => setPaths((old) => Array.from(new Set([...old, ...p])).sort())}
+                        onResponse={(entry, saveAs) => setDraft((d) => d && ({ ...d, sample_responses: { ...(d.sample_responses ?? {}), latest: entry, ...(saveAs ? { [saveAs]: entry } : {}) } }))}
+                        onNext={() => setStep('response')} />}
                     {step === 'publish' && <PublishStep check={check} draft={draft} problems={problems} versions={versions} dirty={dirty} save={save} />}
                 </div>
 
@@ -420,51 +423,91 @@ function PathInput({ value, onChange, paths, id }: { value: string; onChange: (v
     return (<><Input id={id} list={`${id}-paths`} className="font-mono text-xs" value={value} onChange={(e) => onChange(e.target.value)} placeholder="$.data.name" /><datalist id={`${id}-paths`}>{paths.map((p) => <option key={p} value={p} />)}</datalist></>);
 }
 
-function ResponseStep({ draft, readOnly, paths, formats, masks, ops, update }: { draft: Version; readOnly: boolean; paths: string[]; formats: string[]; masks: string[]; ops: string[]; update: (fn: (d: Version) => void) => void }) {
+function ResponseStep({ draft, readOnly, paths, formats, masks, ops, update, onGoToTest }: { draft: Version; readOnly: boolean; paths: string[]; formats: string[]; masks: string[]; ops: string[]; update: (fn: (d: Version) => void) => void; onGoToTest: () => void }) {
     const schema = draft.response_schema ?? { fields: [], repeatables: [] };
     const ensure = (d: Version) => { d.response_schema ??= { fields: [], repeatables: [] }; d.response_schema.fields ??= []; d.response_schema.repeatables ??= []; return d.response_schema; };
     const [repText, setRepText] = useState(JSON.stringify(schema.repeatables ?? [], null, 2));
     const [repErr, setRepErr] = useState<string | null>(null);
-    const used = new Set(schema.fields.map((f) => f.path));
+    const repJson = JSON.stringify(schema.repeatables ?? []);
+    useEffect(() => { try { if (JSON.stringify(JSON.parse(repText)) === repJson) return; } catch { /* replace invalid text */ } setRepText(JSON.stringify(schema.repeatables ?? [], null, 2)); setRepErr(null); }, [repJson]);
+    const samples = draft.sample_responses ?? {};
+    const sample = samples.latest ?? samples.success ?? samples.no_match ?? Object.values(samples)[0];
+    const tables = (schema.repeatables ?? []) as ExplorerTable[];
+
     return (
         <div className="space-y-6">
-            <Card title="Result fields" actions={!readOnly && <Button size="sm" onClick={() => update((d) => { ensure(d).fields.push({ key: `field_${schema.fields.length + 1}`, path: '', label: 'New field', format: 'text', mask: 'none', outcomes: ['verified'] }); })}><Plus className="size-4" />Add field</Button>}>
-                <p className="mb-3 text-sm text-ee-muted">Choose which response values the user sees, in order. Values not mapped here are never shown. Run a test or save a sample to get path suggestions.</p>
-                <fieldset disabled={readOnly} className="space-y-3">
-                    {schema.fields.map((f, i) => (
-                        <div key={i} className="grid gap-2 rounded-ee border border-ee-border bg-ee-bg/40 p-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_120px_120px_auto]">
-                            <Field label="Response path" htmlFor={`rp${i}`}><PathInput id={`rp${i}`} value={f.path} paths={paths} onChange={(v) => update((d) => { ensure(d).fields[i].path = v; })} /></Field>
-                            <Field label="Label" htmlFor={`rl${i}`}><Input id={`rl${i}`} value={f.label} onChange={(e) => update((d) => { ensure(d).fields[i].label = e.target.value; })} /></Field>
-                            <Field label="Format" htmlFor={`rf${i}`}><Select id={`rf${i}`} value={f.format} onChange={(e) => update((d) => { ensure(d).fields[i].format = e.target.value; })}>{formats.map((x) => <option key={x}>{x}</option>)}</Select></Field>
-                            <Field label="Mask" htmlFor={`rm${i}`}><Select id={`rm${i}`} value={f.mask} onChange={(e) => update((d) => { ensure(d).fields[i].mask = e.target.value; })}>{masks.map((x) => <option key={x}>{x}</option>)}</Select></Field>
-                            <div className="flex items-end gap-1 pb-1">
-                                <Button variant="ghost" size="sm" aria-label="Move up" disabled={i === 0} onClick={() => update((d) => { const a = ensure(d).fields; [a[i - 1], a[i]] = [a[i], a[i - 1]]; })}><ArrowUp className="size-4" /></Button>
-                                <Button variant="ghost" size="sm" aria-label="Remove" onClick={() => update((d) => { ensure(d).fields.splice(i, 1); })}><Trash2 className="size-4 text-ee-rose" /></Button>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-4 text-xs md:col-span-5">
-                                <span className="text-ee-muted">Show for:</span>
-                                {(['verified', 'no_match'] as const).map((o) => <Checkbox key={o} label={o === 'verified' ? 'Verified' : 'No Match'} checked={(f.outcomes ?? []).includes(o)} onChange={(v) => update((d) => { const fx = ensure(d).fields[i]; fx.outcomes = v ? [...(fx.outcomes ?? []), o] : (fx.outcomes ?? []).filter((x) => x !== o); })} />)}
-                                <Checkbox label="Copy button" checked={!!f.copyable} onChange={(v) => update((d) => { ensure(d).fields[i].copyable = v; })} />
-                                <Checkbox label="Only when…" checked={!!f.show_when} onChange={(v) => update((d) => { ensure(d).fields[i].show_when = v ? { path: f.path, op: 'exists' } : null; })} />
-                                {f.show_when && <ConditionRow c={f.show_when} ops={ops} paths={paths} id={`sw${i}`} onChange={(c) => update((d) => { ensure(d).fields[i].show_when = c; })} />}
-                            </div>
-                        </div>
-                    ))}
-                </fieldset>
-                {paths.filter((p) => !used.has(p)).length > 0 && !readOnly && (
-                    <details className="mt-4 text-sm"><summary className="cursor-pointer text-ee-muted">Unmapped paths in the sample ({paths.filter((p) => !used.has(p)).length})</summary>
-                        <div className="mt-2 flex flex-wrap gap-2">{paths.filter((p) => !used.has(p)).map((p) => (
-                            <button key={p} className="rounded border border-ee-border px-2 py-1 font-mono text-xs hover:border-ee-cyan hover:text-ee-cyan" onClick={() => update((d) => { const label = p.split('.').pop()!.replace(/\[\d+\]/g, '').replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()); ensure(d).fields.push({ key: slugKey(p.split('.').pop()!), path: p, label, format: 'text', mask: 'none', outcomes: ['verified'] }); })}>+ {p}</button>
-                        ))}</div>
-                    </details>
+            <Card title="Choose what to show">
+                {sample && sample.body && typeof sample.body === 'object' ? (
+                    <ResponseExplorer key={sample.saved_at} body={sample.body} source={sample.source} savedAt={sample.saved_at} readOnly={readOnly}
+                        schema={{ reference_path: schema.reference_path, fields: schema.fields as ExplorerField[], repeatables: tables }}
+                        rules={(draft.outcome_rules ?? []) as ExplorerRule[]}
+                        onSchema={(fn) => update((d) => { const r = ensure(d); fn(r as unknown as ExplorerSchema); })}
+                        onRules={(fn) => update((d) => { d.outcome_rules ??= []; fn(d.outcome_rules as ExplorerRule[]); })} />
+                ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-sm text-ee-muted">Run a test call first. Its full response opens here, and you tick what the customer should see.</p>
+                        <Button onClick={onGoToTest}><Play className="size-4" />Go to Test call</Button>
+                    </div>
                 )}
             </Card>
-            <Card title="Provider reference & lists">
+
+            <Card title={`Shown to the customer (${schema.fields.length})`} actions={!readOnly && <Button size="sm" variant="secondary" onClick={() => update((d) => { ensure(d).fields.push({ key: `field_${schema.fields.length + 1}`, path: '', label: 'New field', format: 'text', mask: 'none', outcomes: ['verified'] }); })}><Plus className="size-4" />Add by path</Button>}>
+                {schema.fields.length === 0 && <p className="text-sm text-ee-muted">Nothing yet. Tick values in the response above.</p>}
+                <fieldset disabled={readOnly} className="space-y-2">
+                    {schema.fields.map((f, i) => (
+                        <details key={i} className="group rounded-ee border border-ee-border bg-ee-bg/40">
+                            <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2 text-sm">
+                                <ChevronRight className="size-4 shrink-0 text-ee-muted transition-transform group-open:rotate-90" />
+                                <span className="min-w-0 flex-1 truncate">{f.section && <span className="text-ee-muted">{f.section} · </span>}<span className="font-medium">{f.label}</span> <Mono className="ml-1 text-ee-faint">{f.path}</Mono></span>
+                                <span className="shrink-0 text-xs text-ee-muted">{f.format}{f.mask !== 'none' ? ` · ${f.mask}` : ''}</span>
+                                <span className="flex shrink-0 gap-1" onClick={(e) => e.preventDefault()}>
+                                    <Button variant="ghost" size="sm" aria-label="Move up" disabled={i === 0} onClick={() => update((d) => { const a = ensure(d).fields; [a[i - 1], a[i]] = [a[i], a[i - 1]]; })}><ArrowUp className="size-4" /></Button>
+                                    <Button variant="ghost" size="sm" aria-label="Move down" disabled={i === schema.fields.length - 1} onClick={() => update((d) => { const a = ensure(d).fields; [a[i + 1], a[i]] = [a[i], a[i + 1]]; })}><ArrowDown className="size-4" /></Button>
+                                    <Button variant="ghost" size="sm" aria-label="Remove" onClick={() => update((d) => { ensure(d).fields.splice(i, 1); })}><Trash2 className="size-4 text-ee-rose" /></Button>
+                                </span>
+                            </summary>
+                            <div className="grid gap-3 border-t border-ee-border p-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_120px_120px]">
+                                <Field label="Response path" htmlFor={`rp${i}`}><PathInput id={`rp${i}`} value={f.path} paths={paths} onChange={(v) => update((d) => { ensure(d).fields[i].path = v; })} /></Field>
+                                <Field label="Label" htmlFor={`rl${i}`}><Input id={`rl${i}`} value={f.label} onChange={(e) => update((d) => { ensure(d).fields[i].label = e.target.value; })} /></Field>
+                                <Field label="Section" htmlFor={`rs${i}`}><Input id={`rs${i}`} value={f.section ?? ''} placeholder="None" onChange={(e) => update((d) => { ensure(d).fields[i].section = e.target.value || undefined; })} /></Field>
+                                <Field label="Format" htmlFor={`rf${i}`}><Select id={`rf${i}`} value={f.format} onChange={(e) => update((d) => { ensure(d).fields[i].format = e.target.value; })}>{formats.map((x) => <option key={x}>{x}</option>)}</Select></Field>
+                                <Field label="Mask" htmlFor={`rm${i}`}><Select id={`rm${i}`} value={f.mask} onChange={(e) => update((d) => { ensure(d).fields[i].mask = e.target.value; })}>{masks.map((x) => <option key={x}>{x}</option>)}</Select></Field>
+                                <div className="flex flex-wrap items-center gap-4 text-xs md:col-span-2 xl:col-span-5">
+                                    <span className="text-ee-muted">Show for:</span>
+                                    {(['verified', 'no_match'] as const).map((o) => <Checkbox key={o} label={o === 'verified' ? 'Verified' : 'No Match'} checked={(f.outcomes ?? []).includes(o)} onChange={(v) => update((d) => { const fx = ensure(d).fields[i]; fx.outcomes = v ? [...(fx.outcomes ?? []), o] : (fx.outcomes ?? []).filter((x) => x !== o); })} />)}
+                                    <Checkbox label="Copy button" checked={!!f.copyable} onChange={(v) => update((d) => { ensure(d).fields[i].copyable = v; })} />
+                                    <Checkbox label="Only when…" checked={!!f.show_when} onChange={(v) => update((d) => { ensure(d).fields[i].show_when = v ? { path: f.path, op: 'exists' } : null; })} />
+                                    {f.show_when && <ConditionRow c={f.show_when} ops={ops} paths={paths} id={`sw${i}`} onChange={(c) => update((d) => { ensure(d).fields[i].show_when = c; })} />}
+                                </div>
+                            </div>
+                        </details>
+                    ))}
+                </fieldset>
+            </Card>
+
+            {tables.length > 0 && (
+                <Card title={`Tables (${tables.length})`}>
+                    <fieldset disabled={readOnly} className="space-y-3">
+                        {tables.map((t, i) => (
+                            <div key={t.path} className="grid gap-3 rounded-ee border border-ee-border bg-ee-bg/40 p-3 sm:grid-cols-[minmax(0,1fr)_140px_auto]">
+                                <Field label={<>Table title <Mono className="text-ee-faint">{t.path}</Mono></>} htmlFor={`tt${i}`}><Input id={`tt${i}`} value={t.label} onChange={(e) => update((d) => { (ensure(d).repeatables[i] as ExplorerTable).label = e.target.value; })} /></Field>
+                                <Field label="Max rows" htmlFor={`tm${i}`}><Input id={`tm${i}`} inputMode="numeric" value={t.max_rows} onChange={(e) => update((d) => { (ensure(d).repeatables[i] as ExplorerTable).max_rows = Math.max(1, Math.min(500, Number(e.target.value) || 50)); })} /></Field>
+                                <div className="flex items-end pb-1"><Button variant="ghost" size="sm" aria-label="Remove table" onClick={() => update((d) => { ensure(d).repeatables.splice(i, 1); })}><Trash2 className="size-4 text-ee-rose" /></Button></div>
+                                <p className="text-xs text-ee-muted sm:col-span-3">Columns: {t.columns.length ? t.columns.map((c) => c.label).join(', ') : 'none yet'}. Tick values inside the list above to add or remove columns.</p>
+                            </div>
+                        ))}
+                    </fieldset>
+                </Card>
+            )}
+
+            <Card title="Provider reference & advanced">
                 <fieldset disabled={readOnly} className="space-y-4">
                     <Field label="Provider reference path" htmlFor="refp" hint="Shown to support next to the EagleEye reference."><PathInput id="refp" value={schema.reference_path ?? ''} paths={paths} onChange={(v) => update((d) => { ensure(d).reference_path = v; })} /></Field>
-                    <Field label="Repeating sections (advanced, JSON)" htmlFor="rep" error={repErr ?? undefined} hint={<>Each: <Mono>{'{path, label, max_rows, outcomes, columns:[{path,label,format}]}'}</Mono></>}>
-                        <Textarea id="rep" rows={6} className="font-mono text-xs" value={repText} spellCheck={false} onChange={(e) => { setRepText(e.target.value); try { const v = JSON.parse(e.target.value); if (!Array.isArray(v)) throw new Error(); setRepErr(null); update((d) => { ensure(d).repeatables = v; }); } catch { setRepErr('Must be a JSON array.'); } }} />
-                    </Field>
+                    <details className="text-sm"><summary className="cursor-pointer text-ee-muted">Edit tables as JSON</summary>
+                        <div className="mt-3"><Field label="Tables (JSON)" htmlFor="rep" error={repErr ?? undefined} hint={<>Each: <Mono>{'{path, label, max_rows, outcomes, columns:[{path,label,format}]}'}</Mono></>}>
+                            <Textarea id="rep" rows={6} className="font-mono text-xs" value={repText} spellCheck={false} onChange={(e) => { setRepText(e.target.value); try { const v = JSON.parse(e.target.value); if (!Array.isArray(v)) throw new Error(); setRepErr(null); update((d) => { ensure(d).repeatables = v; }); } catch { setRepErr('Must be a JSON array.'); } }} />
+                        </Field></div>
+                    </details>
                 </fieldset>
             </Card>
         </div>
@@ -531,7 +574,7 @@ function JsonBlock({ title, value, defaultOpen = false }: { title: ReactNode; va
     );
 }
 
-function TestStep({ draft, defaultEnv, beforeRun, onPaths, onSaved }: { draft: Version; defaultEnv: string; beforeRun: () => Promise<boolean>; onPaths: (p: string[]) => void; onSaved: () => void }) {
+function TestStep({ draft, defaultEnv, beforeRun, onPaths, onResponse, onNext }: { draft: Version; defaultEnv: string; beforeRun: () => Promise<boolean>; onPaths: (p: string[]) => void; onResponse: (entry: { status: number; body: Json; saved_at: string; source?: string }, saveAs: string | null) => void; onNext: () => void }) {
     const [env, setEnv] = useState(defaultEnv === 'production' ? 'test' : defaultEnv);
     const [mode, setMode] = useState<'live' | 'paste'>('live');
     const [inputs, setInputs] = useState<Record<string, unknown>>({});
@@ -553,7 +596,7 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onSaved }: { draft: V
             const { data } = await adminApi.post(`/admin/api-builder/versions/${draft.id}/test`, { inputs, sample_response: sample, environment: env, save_as: saveAs || null });
             setRes(data);
             if (data.paths) onPaths(data.paths);
-            if (saveAs) onSaved();
+            if (data.ok && data.response?.body && typeof data.response.body === 'object') onResponse({ status: data.response.status, body: data.response.body, saved_at: new Date().toISOString(), source: data.source }, saveAs || null);
         } catch (e: any) { setErr(e?.response?.status === 403 ? 'You need credential access to test against production.' : apiError(e).message); } finally { setBusy(false); }
     };
     const inputErrors = Object.fromEntries(Object.entries(res?.input_errors ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
@@ -579,7 +622,10 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onSaved }: { draft: V
                     )}
                 </div>
                 {err && <div className="mt-3"><Alert tone="rose">{err}</Alert></div>}
-                <div className="mt-4 flex justify-end"><Button onClick={run} loading={busy}><Play className="size-4" />Run test</Button></div>
+                <div className="mt-4 flex justify-end gap-2">
+                    {res?.ok && res.response?.body && typeof res.response.body === 'object' && <Button variant="secondary" onClick={onNext}>Choose what to show<ChevronRight className="size-4" /></Button>}
+                    <Button onClick={run} loading={busy}><Play className="size-4" />Run test</Button>
+                </div>
             </Card>
 
             {res && (
@@ -593,11 +639,11 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onSaved }: { draft: V
                             <Info label="Time" value={res.response?.duration_ms != null ? `${res.response.duration_ms} ms` : '—'} />
                         </div>
                     )}
-                    {res.evaluation?.diagnostic != null && <p className="mb-4 text-sm text-ee-muted">{res.evaluation.failure_code && <Mono>{res.evaluation.failure_code}</Mono>} {diagnosticText(res.evaluation.diagnostic)}.{res.evaluation.failure_code === 'unrecognized_response' && ' Add outcome rules in step 6, using the response paths below.'}{res.evaluation.matched_rule != null && ` (rule #${res.evaluation.matched_rule + 1})`}</p>}
+                    {res.evaluation?.diagnostic != null && <p className="mb-4 text-sm text-ee-muted">{res.evaluation.failure_code && <Mono>{res.evaluation.failure_code}</Mono>} {diagnosticText(res.evaluation.diagnostic)}.{res.evaluation.failure_code === 'unrecognized_response' && ' Choose what to show and set Verified / No Match rules in the next step.'}{res.evaluation.matched_rule != null && ` (rule #${res.evaluation.matched_rule + 1})`}</p>}
                     {res.result_preview && (res.result_preview.fields.length > 0 || res.result_preview.rows.length > 0) && <div className="mb-4"><ResultFields fields={res.result_preview.fields} rows={res.result_preview.rows} /></div>}
                     <div className="space-y-2">
                         <JsonBlock title={<>Request sent <span className="text-ee-faint">(secrets masked)</span></>} value={res.request_preview} />
-                        {res.response && <JsonBlock title={<>Response body <span className="text-ee-faint">(redacted)</span></>} value={res.response.body} defaultOpen />}
+                        {res.response && <JsonBlock title={<>Response body <span className="text-ee-faint">(redacted)</span></>} value={res.response.body} defaultOpen={JSON.stringify(res.response.body ?? '').length < 6000} />}
                     </div>
                 </Card>
             )}
@@ -654,11 +700,12 @@ function PublishStep({ check, draft, problems, versions, dirty, save }: { check:
 /* ───────────── Live mobile preview ───────────── */
 function LivePreview({ check, draft }: { check: Props['check']; draft: Version | null }) {
     const [tab, setTab] = useState<'form' | 'result'>('form');
-    const [sample, setSample] = useState<'success' | 'no_match' | 'failure'>('success');
+    const [sample, setSample] = useState<'latest' | 'success' | 'no_match' | 'failure'>(draft?.sample_responses?.latest ? 'latest' : 'success');
     const [values, setValues] = useState<Record<string, unknown>>({});
-    const [preview, setPreview] = useState<{ fields: ResultField[]; rows: ResultSection[]; outcome: string | null; missing_sample?: boolean } | null>(null);
+    const [preview, setPreview] = useState<{ fields: ResultField[]; rows: ResultSection[]; outcome: string | null; missing_sample?: boolean; rules_missing?: boolean } | null>(null);
     const timer = useRef<number | undefined>(undefined);
-    const schemaKey = useMemo(() => JSON.stringify([draft?.response_schema, draft?.outcome_rules, sample]), [draft?.response_schema, draft?.outcome_rules, sample]);
+    const latestAt = draft?.sample_responses?.latest?.saved_at;
+    const schemaKey = useMemo(() => JSON.stringify([draft?.response_schema, draft?.outcome_rules, sample, latestAt]), [draft?.response_schema, draft?.outcome_rules, sample, latestAt]);
     useEffect(() => {
         if (tab !== 'result' || !draft) return;
         window.clearTimeout(timer.current);
@@ -672,7 +719,7 @@ function LivePreview({ check, draft }: { check: Props['check']; draft: Version |
     return (
         <div className="space-y-3">
             <Tabs value={tab} onChange={setTab} tabs={[{ value: 'form', label: 'Form Preview' }, { value: 'result', label: 'Result Preview' }]} />
-            {tab === 'result' && <Select value={sample} onChange={(e) => setSample(e.target.value as any)} aria-label="Sample"><option value="success">Verified sample</option><option value="no_match">No Match sample</option><option value="failure">Failure sample</option></Select>}
+            {tab === 'result' && <Select value={sample} onChange={(e) => setSample(e.target.value as any)} aria-label="Sample"><option value="latest">Latest test response</option><option value="success">Verified sample</option><option value="no_match">No Match sample</option><option value="failure">Failure sample</option></Select>}
             <MobileFrame title={check.name}>
                 {tab === 'form' ? (
                     <div className="space-y-3">
@@ -684,9 +731,10 @@ function LivePreview({ check, draft }: { check: Props['check']; draft: Version |
                         <button type="button" className="w-full rounded-ee bg-ee-cyan py-2.5 font-display text-sm font-semibold text-ee-ink">Verify for {price}</button>
                     </div>
                 ) : preview?.missing_sample ? (
-                    <p className="text-xs text-ee-muted">No {sample.replace('_', ' ')} sample saved yet. Run a test and save its response as a sample.</p>
+                    <p className="text-xs text-ee-muted">{sample === 'latest' ? 'No test response yet. Run a test call first.' : `No ${sample.replace('_', ' ')} sample saved yet. Run a test and save its response as a sample.`}</p>
                 ) : preview ? (
                     <div className="space-y-3">
+                        {preview.rules_missing && <p className="rounded-ee border border-ee-amber/40 bg-ee-amber/10 p-2 text-[11px] text-ee-amber">Previewed as Verified. Add outcome rules before publishing.</p>}
                         <OutcomeHeader outcome={(preview.outcome ?? 'failed') as any} title={check.name} />
                         {preview.outcome === 'failed' ? <p className="text-xs text-ee-muted">The check could not be completed. Your wallet was not charged.</p> : <ResultFields compact fields={preview.fields} rows={preview.rows} />}
                         <p className="text-[11px] text-ee-faint">Reference <span className="font-mono">EE-XXXXXXXX</span></p>

@@ -144,7 +144,7 @@ class BuilderController extends Controller
 
     public function preview(Request $request, VerificationCheckVersion $version)
     {
-        $data = $request->validate(['response_schema' => ['required', 'array'], 'outcome_rules' => ['nullable', 'array'], 'sample' => ['required', 'in:success,no_match,failure']]);
+        $data = $request->validate(['response_schema' => ['required', 'array'], 'outcome_rules' => ['nullable', 'array'], 'sample' => ['required', 'in:latest,success,no_match,failure']]);
         $sample = ($version->sample_responses ?? [])[$data['sample']] ?? null;
         if (! $sample) {
             return response()->json(['fields' => [], 'rows' => [], 'outcome' => null, 'missing_sample' => true]);

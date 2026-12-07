@@ -24,19 +24,33 @@ export function OutcomeHeader({ outcome, title, subtitle }: { outcome: keyof typ
     );
 }
 
+/** Consecutive fields with the same section are shown together under one heading. */
+function groupBySection(fields: ResultField[]): { section?: string; fields: ResultField[] }[] {
+    const groups: { section?: string; fields: ResultField[] }[] = [];
+    for (const f of fields) {
+        const last = groups[groups.length - 1];
+        if (last && last.section === f.section) last.fields.push(f);
+        else groups.push({ section: f.section, fields: [f] });
+    }
+    return groups;
+}
+
 export function ResultFields({ fields, rows, compact }: { fields: ResultField[]; rows?: ResultSection[]; compact?: boolean }) {
     return (
         <div className="space-y-4">
-            {fields.length > 0 && (
-                <dl className="divide-y divide-ee-border rounded-ee border border-ee-border bg-ee-bg/60">
-                    {fields.map((f, i) => (
-                        <div key={i} className={cx('grid gap-1 px-4', compact ? 'grid-cols-1 py-2' : 'py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4')}>
-                            <dt className="text-xs text-ee-muted sm:text-sm">{f.label}</dt>
-                            <dd className="text-sm font-medium break-words text-ee-text">{f.value}</dd>
-                        </div>
-                    ))}
-                </dl>
-            )}
+            {groupBySection(fields).map((g, gi) => (
+                <div key={gi} className="space-y-2">
+                    {g.section && <h3 className="font-display text-sm font-semibold">{g.section}</h3>}
+                    <dl className="divide-y divide-ee-border rounded-ee border border-ee-border bg-ee-bg/60">
+                        {g.fields.map((f, i) => (
+                            <div key={i} className={cx('grid gap-1 px-4', compact ? 'grid-cols-1 py-2' : 'py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4')}>
+                                <dt className="text-xs text-ee-muted sm:text-sm">{f.label}</dt>
+                                <dd className="flex items-start gap-2 text-sm font-medium break-words text-ee-text">{f.value}{f.copyable && f.value !== '—' && <CopyButton value={f.value} />}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+            ))}
             {(rows ?? []).map((section, si) => (
                 <div key={si} className="space-y-2">
                     <h3 className="font-display text-sm font-semibold">{section.label}</h3>

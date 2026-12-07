@@ -1,14 +1,21 @@
 // Typed views over the EagleEye API. Money is always integer paise; `formatted` comes from the server.
 
-T? _opt<T>(dynamic v, T Function(Map<String, dynamic>) f) => v is Map ? f(Map<String, dynamic>.from(v)) : null;
-List<T> _list<T>(dynamic v, T Function(Map<String, dynamic>) f) => v is List ? v.whereType<Map>().map((e) => f(Map<String, dynamic>.from(e))).toList() : <T>[];
+T? _opt<T>(dynamic v, T Function(Map<String, dynamic>) f) =>
+    v is Map ? f(Map<String, dynamic>.from(v)) : null;
+List<T> _list<T>(dynamic v, T Function(Map<String, dynamic>) f) => v is List
+    ? v.whereType<Map>().map((e) => f(Map<String, dynamic>.from(e))).toList()
+    : <T>[];
 
 class Money {
   const Money(this.paise, this.formatted);
   final int paise;
   final String formatted;
-  factory Money.fromJson(Map<String, dynamic> j) => Money((j['paise'] as num?)?.toInt() ?? 0, (j['formatted'] ?? '').toString());
-  static Money of(dynamic v) => _opt(v, Money.fromJson) ?? const Money(0, '₹0.00');
+  factory Money.fromJson(Map<String, dynamic> j) => Money(
+    (j['paise'] as num?)?.toInt() ?? 0,
+    (j['formatted'] ?? '').toString(),
+  );
+  static Money of(dynamic v) =>
+      _opt(v, Money.fromJson) ?? const Money(0, '₹0.00');
 }
 
 class User {
@@ -35,7 +42,8 @@ class IdType {
   bool get numberRequired => j['number_required'] == true;
   String? get pattern => j['number_pattern'] as String?;
   String? get hint => j['number_hint'] as String?;
-  String get documentRequirement => (j['document_requirement'] ?? 'required').toString();
+  String get documentRequirement =>
+      (j['document_requirement'] ?? 'required').toString();
 }
 
 class AppSettings {
@@ -43,12 +51,17 @@ class AppSettings {
   final Map<String, dynamic> j;
   List<IdType> get idTypes => _list(j['id_types'], IdType.new);
   String get termsVersion => j['policies']?['terms_version']?.toString() ?? '';
-  String get privacyVersion => j['policies']?['privacy_version']?.toString() ?? '';
+  String get privacyVersion =>
+      j['policies']?['privacy_version']?.toString() ?? '';
   String get termsUrl => j['policies']?['terms_url']?.toString() ?? '';
   String get privacyUrl => j['policies']?['privacy_url']?.toString() ?? '';
   int get otpLength => (j['otp']?['length'] as num?)?.toInt() ?? 6;
   int get maxDocumentKb => (j['documents']?['max_kb'] as num?)?.toInt() ?? 5120;
-  List<String> get documentTypes => ((j['documents']?['types'] as List?) ?? const ['jpg', 'jpeg', 'png', 'pdf']).map((e) => e.toString()).toList();
+  List<String> get documentTypes =>
+      ((j['documents']?['types'] as List?) ??
+              const ['jpg', 'jpeg', 'png', 'pdf'])
+          .map((e) => e.toString())
+          .toList();
   String get rechargeUrl => j['recharge']?['web_url']?.toString() ?? '';
 }
 
@@ -93,16 +106,22 @@ class Application {
   String get status => (j['status'] ?? 'incomplete').toString();
   String get statusLabel => (j['status_label'] ?? status).toString();
   String? get reviewerMessage => j['reviewer_message'] as String?;
-  List<String> get requestedFields => ((j['requested_fields'] as List?) ?? const []).map((e) => e.toString()).toList();
+  List<String> get requestedFields =>
+      ((j['requested_fields'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList();
   bool get editable => j['editable'] == true;
   String? get idType => j['details']?['id_type'] as String?;
   String? get idNumberMasked => j['details']?['id_number_masked'] as String?;
   String? get intendedUse => j['details']?['intended_use'] as String?;
-  List<DocumentInfo> get documents => _list(j['details']?['documents'], DocumentInfo.new);
-  List<Requirement> get requirements => _list(j['requirements'], Requirement.new);
+  List<DocumentInfo> get documents =>
+      _list(j['details']?['documents'], DocumentInfo.new);
+  List<Requirement> get requirements =>
+      _list(j['requirements'], Requirement.new);
   List<TimelineItem> get timeline => _list(j['timeline'], TimelineItem.new);
   bool done(String key) => requirements.any((r) => r.key == key && r.done);
-  bool get readyToSubmit => requirements.where((r) => r.key != 'submitted').every((r) => r.done);
+  bool get readyToSubmit =>
+      requirements.where((r) => r.key != 'submitted').every((r) => r.done);
 }
 
 class FieldOption {
@@ -125,7 +144,15 @@ class FormFieldDef {
   int? get minLength => (j['min_length'] as num?)?.toInt();
   int? get maxLength => (j['max_length'] as num?)?.toInt();
   String get transform => (j['transform'] ?? 'none').toString();
-  List<FieldOption> get options => ((j['options'] as List?) ?? const []).whereType<Map>().map((o) => FieldOption(o['value'].toString(), (o['label'] ?? o['value']).toString())).toList();
+  List<FieldOption> get options => ((j['options'] as List?) ?? const [])
+      .whereType<Map>()
+      .map(
+        (o) => FieldOption(
+          o['value'].toString(),
+          (o['label'] ?? o['value']).toString(),
+        ),
+      )
+      .toList();
 }
 
 class CheckSummary {
@@ -142,12 +169,15 @@ class CheckSummary {
 
 class CheckDetail extends CheckSummary {
   CheckDetail(super.j);
-  List<FormFieldDef> get fields => _list(j['form']?['fields'], FormFieldDef.new);
-  Map<String, dynamic>? get consent => j['consent'] is Map ? Map<String, dynamic>.from(j['consent']) : null;
+  List<FormFieldDef> get fields =>
+      _list(j['form']?['fields'], FormFieldDef.new);
+  Map<String, dynamic>? get consent =>
+      j['consent'] is Map ? Map<String, dynamic>.from(j['consent']) : null;
   bool get consentRequired => consent?['required'] == true;
   String get consentText => (consent?['text'] ?? '').toString();
   bool get purposeRequired => j['purpose_required'] == true;
-  String get actionLabel => (j['action_label'] ?? 'Verify for ${price.formatted}').toString();
+  String get actionLabel =>
+      (j['action_label'] ?? 'Verify for ${price.formatted}').toString();
 }
 
 class ResultField {
@@ -156,13 +186,24 @@ class ResultField {
   String get label => j['label'].toString();
   String get value => (j['value'] ?? '').toString();
   bool get copyable => j['copyable'] == true;
+  String? get section => (j['section'] as String?)?.trim().isEmpty ?? true
+      ? null
+      : (j['section'] as String).trim();
 }
 
 class ResultSection {
   ResultSection(this.j);
   final Map<String, dynamic> j;
   String get label => j['label'].toString();
-  List<List<ResultField>> get items => ((j['items'] as List?) ?? const []).whereType<List>().map((row) => row.whereType<Map>().map((c) => ResultField(Map<String, dynamic>.from(c))).toList()).toList();
+  List<List<ResultField>> get items => ((j['items'] as List?) ?? const [])
+      .whereType<List>()
+      .map(
+        (row) => row
+            .whereType<Map>()
+            .map((c) => ResultField(Map<String, dynamic>.from(c)))
+            .toList(),
+      )
+      .toList();
 }
 
 class Run {
@@ -181,11 +222,14 @@ class Run {
   String? get failureCode => j['failure']?['code'] as String?;
   String? get failureMessage => j['failure']?['message'] as String?;
   List<ResultField> get inputs => _list(j['inputs'], ResultField.new);
-  List<ResultField> get fields => _list(j['result']?['fields'], ResultField.new);
-  List<ResultSection> get sections => _list(j['result']?['rows'], ResultSection.new);
+  List<ResultField> get fields =>
+      _list(j['result']?['fields'], ResultField.new);
+  List<ResultSection> get sections =>
+      _list(j['result']?['rows'], ResultSection.new);
   bool get resultExpired => j['result_expired'] == true;
   String? get providerReference => j['provider_reference'] as String?;
-  DateTime? get createdAt => DateTime.tryParse((j['created_at'] ?? '').toString())?.toLocal();
+  DateTime? get createdAt =>
+      DateTime.tryParse((j['created_at'] ?? '').toString())?.toLocal();
   int get pollAfterMs => (j['poll_after_ms'] as num?)?.toInt() ?? 1500;
 }
 
@@ -210,7 +254,8 @@ class LedgerEntry {
   Money get balanceAfter => Money.of(j['balance_after']);
   String get reference => (j['reference'] ?? '').toString();
   String? get reason => j['reason'] as String?;
-  DateTime? get createdAt => DateTime.tryParse((j['created_at'] ?? '').toString())?.toLocal();
+  DateTime? get createdAt =>
+      DateTime.tryParse((j['created_at'] ?? '').toString())?.toLocal();
 }
 
 class Paged<T> {
@@ -219,8 +264,15 @@ class Paged<T> {
   final int currentPage;
   final int lastPage;
   bool get hasMore => currentPage < lastPage;
-  static Paged<T> parse<T>(Map<String, dynamic> body, T Function(Map<String, dynamic>) f) {
+  static Paged<T> parse<T>(
+    Map<String, dynamic> body,
+    T Function(Map<String, dynamic>) f,
+  ) {
     final meta = body['meta'] is Map ? body['meta'] as Map : const {};
-    return Paged(_list(body['data'], f), (meta['current_page'] as num?)?.toInt() ?? 1, (meta['last_page'] as num?)?.toInt() ?? 1);
+    return Paged(
+      _list(body['data'], f),
+      (meta['current_page'] as num?)?.toInt() ?? 1,
+      (meta['last_page'] as num?)?.toInt() ?? 1,
+    );
   }
 }

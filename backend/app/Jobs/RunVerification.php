@@ -13,7 +13,7 @@ class RunVerification implements ShouldQueue
     /** Never retried automatically: a repeated provider call could be ambiguous. */
     public int $tries = 1;
 
-    public int $timeout = 60;
+    public int $timeout = 85; // provider calls may take up to 60 s; keep below the worker's --timeout=90
 
     public function __construct(public readonly int $requestId) {}
 

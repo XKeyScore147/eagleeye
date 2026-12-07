@@ -192,7 +192,8 @@ A payment credits the wallet exactly once, from whichever arrives first: the che
 ### 5. Providers
 
 1. Admin → **Credentials**: add the provider's test credential and its exact approved hostnames.
-2. Admin → **API Builder**: create a draft, import the provider's cURL, test against the **Test** environment, save a verified sample, then publish.
+2. Admin → **API Builder**: create a check and paste the provider's cURL (the customer form is built from it). Run a **Test call**, then in **Choose what to show** tick the values customers see, turn lists into tables, and set Verified / No Match rules from the response. Publish.
+   Large responses such as credit bureau reports are supported up to `PROVIDER_MAX_RESPONSE_BYTES` (5 MB) and `PROVIDER_MAX_TIMEOUT_SECONDS` (60 s).
 3. Set `VERIFICATION_ENVIRONMENT=test`, or `production` with production credentials on live.
 
 Outbound calls go only to HTTPS hosts listed on the credential (plus the optional `PROVIDER_APPROVED_HOSTS`), and only when DNS resolves to a public IP address. The connection is pinned to the checked address, redirects are checked hop by hop, and response size is capped.

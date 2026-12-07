@@ -240,9 +240,14 @@ class BuilderService
         $mapped = $this->mapper->map($json, $version->response_schema ?? [], $evaluation['outcome']);
         $redactedBody = is_array($json) ? Redactor::payload($json) : ($response->body !== null ? mb_substr(Redactor::scrubString($response->body), 0, 2000) : null);
 
-        if ($saveAs && is_array($json)) {
+        if (is_array($json) && $version->status === 'draft') {
+            // The latest response is always kept so "Choose what to show" can explore it.
             $samples = $version->sample_responses ?? [];
-            $samples[$saveAs] = ['status' => $response->status, 'body' => $redactedBody, 'saved_at' => now()->toIso8601String()];
+            $entry = ['status' => $response->status, 'body' => $redactedBody, 'saved_at' => now()->toIso8601String(), 'source' => $source];
+            $samples['latest'] = $entry;
+            if ($saveAs) {
+                $samples[$saveAs] = $entry;
+            }
             $version->update(['sample_responses' => $samples]);
         }
 
@@ -251,7 +256,7 @@ class BuilderService
             'source' => $source,
             'request_preview' => $preview,
             'response' => ['status' => $response->status, 'transport_error' => $response->transportError, 'duration_ms' => $response->durationMs, 'body' => $redactedBody],
-            'paths' => is_array($json) ? JsonPath::leafPaths(Redactor::payload($json)) : [],
+            'paths' => is_array($json) ? array_slice(JsonPath::leafPaths(Redactor::payload($json)), 0, 300) : [],
             'evaluation' => ['outcome' => $evaluation['outcome'], 'failure_code' => $evaluation['failure_code'], 'chargeable' => $evaluation['chargeable'], 'matched_rule' => $evaluation['matched_rule'], 'diagnostic' => $evaluation['diagnostic']],
             'result_preview' => $mapped + ['outcome' => $evaluation['outcome']],
             'input_errors' => $inputErrors,
@@ -262,6 +267,10 @@ class BuilderService
     public function previewResult(array $responseSchema, array $outcomeRules, mixed $body, int $status = 200): array
     {
         $response = new ProviderResponse($status, is_string($body) ? $body : json_encode($body));
+        if ($outcomeRules === []) {
+            // No rules yet: preview the chosen fields as a Verified result so the layout can be built first.
+            return $this->mapper->map($response->json(), $responseSchema, 'verified') + ['outcome' => 'verified', 'failure_code' => null, 'rules_missing' => true];
+        }
         $evaluation = $this->evaluator->evaluate($response, $outcomeRules);
 
         return $this->mapper->map($response->json(), $responseSchema, $evaluation['outcome']) + ['outcome' => $evaluation['outcome'], 'failure_code' => $evaluation['failure_code']];

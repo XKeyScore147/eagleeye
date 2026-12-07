@@ -9,12 +9,12 @@ use Carbon\Carbon;
 
 /**
  * Maps a provider payload into the result layout configured in the response builder.
- * Schema: {reference_path, fields:[{path,label,format,mask,show_when,outcomes}],
+ * Schema: {reference_path, fields:[{path,label,section,format,mask,show_when,outcomes}],
  *          repeatables:[{path,label,max_rows,columns:[{path,label,format,mask}]}]}
  */
 class ResultMapper
 {
-    public const FORMATS = ['text', 'uppercase', 'title', 'date', 'datetime', 'boolean', 'number', 'currency_rupees', 'currency_paise'];
+    public const FORMATS = ['text', 'uppercase', 'title', 'date', 'datetime', 'boolean', 'number', 'currency_rupees', 'currency_paise', 'list'];
     public const MASKS = ['none', 'last4', 'first2last2', 'full', 'email'];
 
     public function __construct(private readonly OutcomeEvaluator $evaluator = new OutcomeEvaluator) {}
@@ -35,6 +35,10 @@ class ResultMapper
                 continue;
             }
             $raw = JsonPath::get($json, $f['path'] ?? '');
+            if (is_array($raw) && array_is_list($raw) && $raw !== [] && count(array_filter($raw, fn ($x) => ! is_scalar($x))) === 0) {
+                // A list of plain values (e.g. ["Savings", "Credit card"]) is shown joined.
+                $raw = implode(', ', array_map(fn ($x) => is_bool($x) ? ($x ? 'true' : 'false') : (string) $x, $raw));
+            }
             if ($raw === JsonPath::MISSING || $raw === null || $raw === '' || is_array($raw)) {
                 if (empty($f['show_if_empty'])) {
                     continue;
@@ -46,7 +50,7 @@ class ResultMapper
                 'label' => $f['label'] ?? $f['path'],
                 'value' => $raw === null ? '—' : $this->present($raw, $f),
                 'copyable' => (bool) ($f['copyable'] ?? false),
-            ];
+            ] + (! empty($f['section']) ? ['section' => mb_substr((string) $f['section'], 0, 60)] : []);
         }
 
         $rows = [];

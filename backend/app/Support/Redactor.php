@@ -12,7 +12,10 @@ final class Redactor
     private const STRONG = ['password', 'passwd', 'secret', 'token', 'apikey', 'authorization', 'signature', 'credential', 'cookie', 'otp', 'cvv', 'privatekey', 'accesskey'];
 
     /** Matched only as a whole word of the key (so "company" does not match "pan"). */
-    private const WORDS = ['pan', 'auth', 'key', 'email', 'mobile', 'phone', 'dob', 'aadhaar', 'aadhar', 'card', 'account', 'session', 'pin', 'din', 'password'];
+    private const WORDS = ['pan', 'auth', 'key', 'email', 'mobile', 'phone', 'dob', 'aadhaar', 'aadhar', 'session', 'pin', 'din', 'password'];
+
+    /** Sensitive only alone or as a number ("account", "accountNumber", "card_no"), not "accountType" or "cardStatus". */
+    private const NUMBERED = ['account', 'acct', 'card'];
 
     public static function keyIsSensitive(string $key): bool
     {
@@ -27,6 +30,12 @@ final class Redactor
             if (in_array($w, self::WORDS, true) || ($w === 'id' && count($words) > 1 && in_array('number', $words, true))) {
                 return true;
             }
+        }
+        if (array_intersect($words, self::NUMBERED) !== [] && (count($words) === 1 || array_intersect($words, ['number', 'no', 'num', 'id']) !== [])) {
+            return true;
+        }
+        if (preg_match('/(account|acct|card)(number|no|num)$/', $flat)) {
+            return true;
         }
 
         return false;

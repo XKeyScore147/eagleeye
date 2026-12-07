@@ -35,9 +35,10 @@ return [
     ],
 
     'provider_http' => [
-        'max_timeout_seconds' => 30,
+        // Credit bureau reports can be large and slow: allow up to 60 s and 5 MB by default.
+        'max_timeout_seconds' => (int) env('PROVIDER_MAX_TIMEOUT_SECONDS', 60),
         'default_timeout_seconds' => 15,
-        'max_response_bytes' => 1024 * 1024,
+        'max_response_bytes' => (int) env('PROVIDER_MAX_RESPONSE_BYTES', 5 * 1024 * 1024),
         'max_redirects' => 2,
         // Global allowlist in addition to each credential's allowed_hosts. Comma separated.
         'approved_hosts' => array_filter(array_map('trim', explode(',', (string) env('PROVIDER_APPROVED_HOSTS', '')))),

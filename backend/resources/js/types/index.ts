@@ -34,7 +34,7 @@ export type CheckDetail = CheckSummary & {
     action_label: string;
 };
 
-export type ResultField = { key?: string; label: string; value: string; copyable?: boolean };
+export type ResultField = { key?: string; label: string; value: string; copyable?: boolean; section?: string };
 export type ResultSection = { label: string; columns: string[]; items: { label: string; value: string }[][] };
 
 export type Run = {
