@@ -117,4 +117,20 @@ CURL;
         $this->assertSame('constant', $type('page_size', 10));
         $this->assertSame('Username|text', $type('username', 'asha'));
     }
+
+    public function test_each_admin_test_run_sends_a_new_reference(): void
+    {
+        $draft = $this->draft();
+        $this->postJson("/admin/api-builder/versions/{$draft->id}/import-curl", [
+            'curl' => "curl https://api.provider.example/v1/lookup -H 'Content-Type: application/json' -d '{\"reference\":\"x\",\"mobile\":\"9000000001\"}'",
+            'environment' => 'test',
+        ])->assertOk();
+
+        $run = fn () => $this->postJson("/admin/api-builder/versions/{$draft->id}/test", ['inputs' => ['mobile' => '9876543210'], 'sample_response' => ['status' => 200, 'body' => ['ok' => true]]])
+            ->assertOk()->json('request_preview.body.reference');
+        $first = $run();
+        $second = $run();
+        $this->assertMatchesRegularExpression('/^EE-TEST-[A-Z0-9]{8}$/', $first);
+        $this->assertNotSame($first, $second);
+    }
 }

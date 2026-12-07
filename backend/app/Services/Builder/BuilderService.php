@@ -18,6 +18,7 @@ use App\Support\Audit;
 use App\Support\JsonPath;
 use App\Support\Redactor;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** Create Check → Import cURL → Build Form → Map Response → Test → Publish. */
 class BuilderService
@@ -211,7 +212,9 @@ class BuilderService
         }
 
         $credential = $environment === 'mock' ? null : $version->credentialFor($environment);
-        $built = app(RequestBuilder::class)->build($version->request_config, $version->form_schema['fields'] ?? [], $inputs, $credential?->secrets() ?? [], ['reference' => 'EE-TEST']);
+        // Each test run gets its own reference: providers often reject a reference they have already seen.
+        $reference = 'EE-TEST-'.strtoupper(Str::random(8));
+        $built = app(RequestBuilder::class)->build($version->request_config, $version->form_schema['fields'] ?? [], $inputs, $credential?->secrets() ?? [], ['reference' => $reference]);
         $preview = [
             'method' => $built['method'],
             'url' => $built['url'],
@@ -228,7 +231,7 @@ class BuilderService
             if ($inputErrors) {
                 return ['ok' => false, 'input_errors' => $inputErrors, 'request_preview' => $preview];
             }
-            [$response] = $this->verifications->callProvider($version, $inputs, $environment, ['reference' => 'EE-TEST']);
+            [$response] = $this->verifications->callProvider($version, $inputs, $environment, ['reference' => $reference]);
             $source = $environment;
         }
 
