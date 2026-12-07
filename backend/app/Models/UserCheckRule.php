@@ -14,5 +14,6 @@ class UserCheckRule extends Model
         return ['granted' => 'boolean'];
     }
 
+    public function user(): BelongsTo { return $this->belongsTo(User::class); }
     public function check(): BelongsTo { return $this->belongsTo(VerificationCheck::class, 'verification_check_id'); }
 }

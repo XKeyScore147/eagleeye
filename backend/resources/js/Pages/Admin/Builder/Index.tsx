@@ -20,6 +20,8 @@ export function CheckDetailsFields({ form, categories }: { form: any; categories
                     <Select id="icon" value={form.data.icon ?? ''} onChange={(e) => set('icon', e.target.value)}>{ICON_CHOICES.map((i) => <option key={i} value={i}>{i.replace(/_/g, ' ')}</option>)}</Select></div>
             </Field>
             <Field label="Default price (₹)" htmlFor="price" error={form.errors.default_price_rupees} required><Input id="price" inputMode="decimal" value={form.data.default_price_rupees} onChange={(e) => set('default_price_rupees', e.target.value)} /></Field>
+            <Field label="Your cost per call (₹)" htmlFor="cost" error={form.errors.provider_cost_rupees} hint="What the provider charges you. Used for profit and loss; customers never see it."><Input id="cost" inputMode="decimal" placeholder="e.g. 2.50" value={form.data.provider_cost_rupees ?? ''} onChange={(e) => set('provider_cost_rupees', e.target.value)} /></Field>
+            <Field label="Provider bills you for" htmlFor="basis" error={form.errors.provider_cost_basis}><Select id="basis" value={form.data.provider_cost_basis ?? 'every_call'} onChange={(e) => set('provider_cost_basis', e.target.value)}><option value="every_call">Every call (even errors)</option><option value="completed">Completed results only (Found or Not found)</option><option value="found">Found results only</option></Select></Field>
             <Field label="Who can use it" htmlFor="access" error={form.errors.access_policy}><Select id="access" value={form.data.access_policy} onChange={(e) => set('access_policy', e.target.value)}><option value="all">All approved users</option><option value="grant">Only users granted access</option></Select></Field>
             <Field label="Daily limit per user" htmlFor="dl" error={form.errors.daily_limit_per_user} hint="Blank for no limit."><Input id="dl" inputMode="numeric" value={form.data.daily_limit_per_user ?? ''} onChange={(e) => set('daily_limit_per_user', e.target.value === '' ? null : e.target.value)} /></Field>
             <Field label="Monthly limit per user" htmlFor="ml" error={form.errors.monthly_limit_per_user}><Input id="ml" inputMode="numeric" value={form.data.monthly_limit_per_user ?? ''} onChange={(e) => set('monthly_limit_per_user', e.target.value === '' ? null : e.target.value)} /></Field>
@@ -30,7 +32,7 @@ export function CheckDetailsFields({ form, categories }: { form: any; categories
 
 export default function Index({ checks, categories }: { checks: Row[]; categories: { id: number; name: string }[] }) {
     const [open, setOpen] = useState(false);
-    const form = useForm<Record<string, any>>({ name: '', slug: '', slug_touched: false, category_id: categories[0]?.id ?? null, icon: 'verified', description: '', default_price_rupees: '', access_policy: 'all', daily_limit_per_user: null, monthly_limit_per_user: null });
+    const form = useForm<Record<string, any>>({ name: '', slug: '', slug_touched: false, category_id: categories[0]?.id ?? null, icon: 'verified', description: '', default_price_rupees: '', provider_cost_rupees: '', provider_cost_basis: 'every_call', access_policy: 'all', daily_limit_per_user: null, monthly_limit_per_user: null });
     return (
         <AdminLayout title="API Builder" actions={<div className="flex gap-2"><LinkButton variant="secondary" href="/admin/credentials">Credentials</LinkButton><Button onClick={() => setOpen(true)}><Plus className="size-4" />Create check</Button></div>}>
             <Card>

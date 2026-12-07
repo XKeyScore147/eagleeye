@@ -159,12 +159,35 @@ class VerificationService
             Log::warning('verification.mapping_diagnostic', ['reference' => $request->reference, 'check' => $request->check->slug, 'version' => $request->version->version, 'code' => $evaluation['failure_code'], 'diagnostic' => $evaluation['diagnostic']]);
         }
 
-        $this->finalize($request, $evaluation['outcome'], $evaluation['failure_code'], $mapped);
+        $this->finalize($request, $evaluation['outcome'], $evaluation['failure_code'], $mapped, self::providerCost($request->check, $environment, $response, $evaluation['outcome']));
     }
 
-    public function finalize(VerificationRequest $request, string $outcome, ?string $failureCode, ?array $mapped): void
+    /**
+     * What this run cost with the provider, by the check's billing basis. Mock runs cost nothing;
+     * calls that never left EagleEye (no credential, blocked host, no connection) cost nothing.
+     * Null when no cost is set for the check.
+     */
+    public static function providerCost(\App\Models\VerificationCheck $check, string $environment, ProviderResponse $response, string $outcome): ?int
     {
-        DB::transaction(function () use ($request, $outcome, $failureCode, $mapped) {
+        if ($environment === 'mock') {
+            return 0;
+        }
+        if ($check->provider_cost_paise === null) {
+            return null;
+        }
+        $reached = ! in_array($response->transportError, ['credential_missing', 'blocked_destination', 'connection'], true);
+        $billed = match ($check->provider_cost_basis) {
+            'found' => $outcome === 'verified',
+            'completed' => in_array($outcome, ['verified', 'no_match'], true),
+            default => $reached,
+        };
+
+        return $billed ? (int) $check->provider_cost_paise : 0;
+    }
+
+    public function finalize(VerificationRequest $request, string $outcome, ?string $failureCode, ?array $mapped, ?int $providerCost = null): void
+    {
+        DB::transaction(function () use ($request, $outcome, $failureCode, $mapped, $providerCost) {
             $locked = VerificationRequest::whereKey($request->id)->lockForUpdate()->first();
             if ($locked->isFinal()) {
                 return;
@@ -183,6 +206,7 @@ class VerificationService
                 'outcome' => $outcome,
                 'failure_code' => $failureCode,
                 'charged_paise' => $chargeable ? $locked->price_paise : 0,
+                'provider_cost_paise' => $providerCost,
                 'provider_reference' => $mapped['provider_reference'] ?? null,
                 'completed_at' => now(),
             ]);

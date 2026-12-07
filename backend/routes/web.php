@@ -37,6 +37,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('users/{user}', [Admin\UserController::class, 'show'])->name('users.show');
         });
         Route::put('users/{user}/checks/{check}', [Admin\UserController::class, 'saveCheckRule'])->middleware('admin.can:users.pricing')->name('users.check-rule');
+        Route::post('api-builder/{check}/client-prices', [Admin\BuilderController::class, 'saveClientPrice'])->middleware('admin.can:users.pricing')->name('builder.client-prices');
         Route::post('users/{user}/wallet/credits', [Admin\UserController::class, 'addCredit'])->middleware('admin.can:wallet.adjust')->name('users.credit');
         Route::post('ledger/{entry}/reverse', [Admin\UserController::class, 'reverseCredit'])->middleware('admin.can:wallet.adjust')->name('ledger.reverse');
 
@@ -66,6 +67,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('activity', [Admin\ActivityController::class, 'index'])->name('activity.index');
             Route::get('activity/{run}', [Admin\ActivityController::class, 'show'])->name('activity.show');
         });
+        Route::get('profit', [Admin\ProfitController::class, 'index'])->middleware('admin.can:payments.manage')->name('profit.index');
 
         Route::middleware('admin.can:payments.manage')->prefix('payments')->name('payments.')->group(function () {
             Route::get('/', [Admin\PaymentController::class, 'index'])->name('index');

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CheckCategory;
 use App\Models\ProviderCredential;
+use App\Models\User;
+use App\Models\UserCheckRule;
 use App\Models\VerificationCheck;
 use App\Models\VerificationCheckVersion;
 use App\Services\Builder\BuilderService;
@@ -50,6 +52,7 @@ class BuilderController extends Controller
             'check' => [
                 'id' => $check->id, 'slug' => $check->slug, 'name' => $check->name, 'category_id' => $check->category_id, 'icon' => $check->icon,
                 'description' => $check->description, 'default_price_paise' => $check->default_price_paise, 'access_policy' => $check->access_policy,
+                'provider_cost_paise' => $check->provider_cost_paise, 'provider_cost_basis' => $check->provider_cost_basis,
                 'daily_limit_per_user' => $check->daily_limit_per_user, 'monthly_limit_per_user' => $check->monthly_limit_per_user,
                 'enabled' => $check->enabled, 'published_version_id' => $check->published_version_id,
             ],
@@ -61,6 +64,9 @@ class BuilderController extends Controller
             ]),
             'problems' => $version && $version->status === 'draft' ? $this->builder->validate($version) : [],
             'categories' => CheckCategory::orderBy('sort_order')->get(['id', 'name']),
+            'client_prices' => UserCheckRule::with('user:id,name,email')->where('verification_check_id', $check->id)->whereNotNull('price_override_paise')->get()
+                ->map(fn ($r) => ['user_id' => $r->user_id, 'name' => $r->user?->name, 'email' => $r->user?->email, 'price' => Money::toArray((int) $r->price_override_paise), 'granted' => $r->granted])->values(),
+            'can_price' => (bool) $request->user('admin')?->hasPermission('users.pricing'),
             'credentials' => ProviderCredential::orderBy('name')->get()->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'environment' => $c->environment, 'keys' => $c->secretKeys(), 'allowed_hosts' => $c->allowed_hosts]),
             'meta' => [
                 'field_types' => FormSchema::TYPES, 'formats' => ResultMapper::FORMATS, 'masks' => ResultMapper::MASKS, 'ops' => OutcomeEvaluator::OPS,
@@ -121,6 +127,30 @@ class BuilderController extends Controller
         $v = $this->builder->saveDraft($version, $data);
 
         return response()->json(['version' => $this->presentVersion($v), 'problems' => $this->builder->validate($v)]);
+    }
+
+    /** Set or clear one client's price for this check (the same rule as Users → Checks). */
+    public function saveClientPrice(Request $request, VerificationCheck $check)
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'price_rupees' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+        ]);
+        $user = User::where('email', $data['email'])->first();
+        if (! $user) {
+            return back()->withErrors(['email' => 'No client has that email address.']);
+        }
+        $rule = UserCheckRule::firstOrNew(['user_id' => $user->id, 'verification_check_id' => $check->id]);
+        $before = $rule->exists ? $rule->only(['granted', 'price_override_paise', 'daily_limit']) : null;
+        $price = $data['price_rupees'] === null || $data['price_rupees'] === '' ? null : (int) round($data['price_rupees'] * 100);
+        if ($price === null && (! $rule->exists || ($rule->granted && $rule->daily_limit === null))) {
+            $rule->exists && $rule->delete(); // nothing else on the rule: back to the default
+        } else {
+            $rule->fill(['granted' => $rule->exists ? $rule->granted : true, 'price_override_paise' => $price])->save();
+        }
+        Audit::record('pricing.user_rule_changed', $user, ['check' => $check->slug, 'before' => $before, 'after' => ['price_override_paise' => $price]]);
+
+        return back()->with('success', $price === null ? "{$user->name} now pays the default price." : "{$user->name} now pays ".Money::format($price).' for this check.');
     }
 
     public function importSetup(Request $request, VerificationCheckVersion $version)
@@ -207,12 +237,16 @@ class BuilderController extends Controller
             'icon' => ['nullable', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:500'],
             'default_price_rupees' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'provider_cost_rupees' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'provider_cost_basis' => ['nullable', 'in:every_call,completed,found'],
             'access_policy' => ['required', 'in:all,grant'],
             'daily_limit_per_user' => ['nullable', 'integer', 'min:1'],
             'monthly_limit_per_user' => ['nullable', 'integer', 'min:1'],
         ], ['slug.regex' => 'Use lowercase letters, digits and dashes.']);
         $data['default_price_paise'] = (int) round($data['default_price_rupees'] * 100);
-        unset($data['default_price_rupees']);
+        $data['provider_cost_paise'] = isset($data['provider_cost_rupees']) && $data['provider_cost_rupees'] !== '' ? (int) round($data['provider_cost_rupees'] * 100) : null;
+        $data['provider_cost_basis'] ??= 'every_call';
+        unset($data['default_price_rupees'], $data['provider_cost_rupees']);
 
         return $data;
     }

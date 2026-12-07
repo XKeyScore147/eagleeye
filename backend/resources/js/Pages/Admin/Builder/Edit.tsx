@@ -28,11 +28,13 @@ type Version = {
 };
 type Credential = { id: number; name: string; environment: 'test' | 'production'; keys: string[]; allowed_hosts: string[] };
 type Props = {
-    check: { id: number; slug: string; name: string; category_id: number | null; icon: string | null; description: string | null; default_price_paise: number; access_policy: string; daily_limit_per_user: number | null; monthly_limit_per_user: number | null; enabled: boolean; published_version_id: number | null };
+    check: { id: number; slug: string; name: string; category_id: number | null; icon: string | null; description: string | null; default_price_paise: number; provider_cost_paise: number | null; provider_cost_basis: string; access_policy: string; daily_limit_per_user: number | null; monthly_limit_per_user: number | null; enabled: boolean; published_version_id: number | null };
     version: Version | null;
     versions: { id: number; version: number; status: string; published_at: string | null; published_by: string | null; price: string | null; requests: number }[];
     problems: string[];
     categories: { id: number; name: string }[];
+    client_prices: { user_id: number; name: string | null; email: string | null; price: { paise: number; formatted: string }; granted: boolean }[];
+    can_price: boolean;
     credentials: Credential[];
     meta: { field_types: string[]; formats: string[]; masks: string[]; ops: string[]; environment: string };
 };
@@ -150,7 +152,7 @@ export default function Edit(props: Props) {
                 </nav>
 
                 <div className="min-w-0 space-y-6">
-                    {step === 'details' && <DetailsStep check={check} categories={categories} />}
+                    {step === 'details' && <><DetailsStep check={check} categories={categories} /><ClientPrices check={check} rows={props.client_prices} canPrice={props.can_price} /></>}
                     {!draft && step !== 'details' && <Card><p className="text-sm text-ee-muted">This check has no versions yet.</p><Button className="mt-3" onClick={() => router.post(`/admin/api-builder/${check.id}/drafts`)}>Create draft</Button></Card>}
                     {draft && step === 'import' && <ImportStep draft={draft} readOnly={readOnly} credentials={credentials} onImported={(v) => { setDraft(v); setDirty(false); router.reload({ only: ['credentials', 'problems'] }); }} onNext={() => setStep('request')} update={update} />}
                     {draft && step === 'request' && <RequestStep draft={draft} readOnly={readOnly} credentials={credentials} update={update} />}
@@ -172,7 +174,7 @@ export default function Edit(props: Props) {
 
 /* ───────────── Step 1: details ───────────── */
 function DetailsStep({ check, categories }: { check: Props['check']; categories: Props['categories'] }) {
-    const form = useForm<Record<string, any>>({ ...check, slug_touched: true, default_price_rupees: String(check.default_price_paise / 100) });
+    const form = useForm<Record<string, any>>({ ...check, slug_touched: true, default_price_rupees: String(check.default_price_paise / 100), provider_cost_rupees: check.provider_cost_paise != null ? String(check.provider_cost_paise / 100) : '' });
     return (
         <Card title="Check details" actions={<div className="flex items-center gap-3"><Checkbox label={check.enabled ? 'Enabled' : 'Disabled'} checked={check.enabled} onChange={(v) => router.post(`/admin/api-builder/${check.id}/toggle`, { enabled: v }, { preserveScroll: true })} /></div>}>
             <CheckDetailsFields form={form} categories={categories} />
@@ -181,6 +183,36 @@ function DetailsStep({ check, categories }: { check: Props['check']; categories:
         </Card>
     );
 }
+
+/** Each client's own price for this check. The same setting as Users → client → Checks. */
+function ClientPrices({ check, rows, canPrice }: { check: Props['check']; rows: Props['client_prices']; canPrice: boolean }) {
+    const form = useForm({ email: '', price_rupees: '' as string });
+    const save = (email: string, price: string | null) => router.post(`/admin/api-builder/${check.id}/client-prices`, { email, price_rupees: price }, { preserveScroll: true });
+    return (
+        <Card title={`Client prices (${rows.length})`}>
+            <p className="mb-3 text-sm text-ee-muted">Clients listed here pay their own price for this check; everyone else pays the default {formatRupees(check.default_price_paise)}.</p>
+            {rows.length > 0 && (
+                <Table head={['Client', 'Price', '']}>
+                    {rows.map((r) => (
+                        <tr key={r.user_id}>
+                            <Td><Link href={`/admin/users/${r.user_id}`} className="hover:text-ee-cyan"><span className="block font-medium">{r.name}</span><span className="text-xs text-ee-muted">{r.email}</span></Link>{!r.granted && <Badge tone="rose">Blocked</Badge>}</Td>
+                            <Td className="font-display font-semibold">{r.price.formatted}</Td>
+                            <Td>{canPrice && r.email && <Button size="sm" variant="ghost" onClick={() => save(r.email!, null)}><Trash2 className="size-4" />Use default</Button>}</Td>
+                        </tr>
+                    ))}
+                </Table>
+            )}
+            {canPrice ? (
+                <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px_auto] sm:items-end">
+                    <Field label="Client email" htmlFor="cp-email" error={form.errors.email}><Input id="cp-email" type="email" value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} placeholder="client@company.com" /></Field>
+                    <Field label="Their price (₹)" htmlFor="cp-price" error={form.errors.price_rupees}><Input id="cp-price" inputMode="decimal" value={form.data.price_rupees} onChange={(e) => form.setData('price_rupees', e.target.value)} /></Field>
+                    <Button loading={form.processing} disabled={!form.data.email || form.data.price_rupees === ''} onClick={() => form.post(`/admin/api-builder/${check.id}/client-prices`, { preserveScroll: true, onSuccess: () => form.reset() })}><Plus className="size-4" />Set price</Button>
+                </div>
+            ) : <p className="mt-3 text-xs text-ee-muted">You need pricing access to change client prices.</p>}
+        </Card>
+    );
+}
+const formatRupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /* ───────────── Step 2: import cURL ───────────── */
 type Generated = { location: string; action: 'field' | 'existing_field' | 'reference' | 'constant'; key?: string; label?: string };

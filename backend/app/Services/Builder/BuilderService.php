@@ -38,6 +38,7 @@ class BuilderService
                 'slug' => $data['slug'], 'name' => $data['name'], 'category_id' => $data['category_id'] ?? null,
                 'icon' => $data['icon'] ?? 'verified', 'description' => $data['description'] ?? null,
                 'default_price_paise' => (int) $data['default_price_paise'], 'access_policy' => $data['access_policy'] ?? 'all',
+                'provider_cost_paise' => $data['provider_cost_paise'] ?? null, 'provider_cost_basis' => $data['provider_cost_basis'] ?? 'every_call',
                 'daily_limit_per_user' => $data['daily_limit_per_user'] ?? null, 'monthly_limit_per_user' => $data['monthly_limit_per_user'] ?? null,
                 'enabled' => false,
             ]);
@@ -223,11 +224,19 @@ class BuilderService
             }
         }
         $price = $setup['price_rupees'] ?? null;
+        $cost = $setup['cost_rupees'] ?? null;
+        $basis = $setup['cost_basis'] ?? null;
+        if ($cost !== null && (! is_numeric($cost) || $cost < 0 || $cost > 100000)) {
+            $errors[] = '"cost_rupees" must be a number from 0 to 100000.';
+        }
+        if ($basis !== null && ! in_array($basis, ['every_call', 'completed', 'found'], true)) {
+            $errors[] = '"cost_basis" must be every_call, completed or found.';
+        }
         if ($price !== null && (! is_numeric($price) || $price < 0 || $price > 100000)) {
             $errors[] = '"price_rupees" must be a number from 0 to 100000.';
         }
-        if ($data === [] && $price === null) {
-            $errors[] = 'The file has none of: '.implode(', ', self::SETUP_SECTIONS).', price_rupees.';
+        if ($data === [] && $price === null && $cost === null && $basis === null) {
+            $errors[] = 'The file has none of: '.implode(', ', self::SETUP_SECTIONS).', price_rupees, cost_rupees.';
         }
 
         if (isset($data['request_config'])) {
@@ -303,17 +312,24 @@ class BuilderService
             $data['outcome_rules'][$i] = $rule + ['match' => 'all'];
         }
 
-        DB::transaction(function () use ($draft, $data, $price) {
+        DB::transaction(function () use ($draft, $data, $price, $cost, $basis) {
             if ($data !== []) {
                 $draft->update($data);
             }
-            if ($price !== null) {
-                $draft->check->update(['default_price_paise' => (int) round((float) $price * 100)]);
+            $check = array_filter([
+                'default_price_paise' => $price !== null ? (int) round((float) $price * 100) : null,
+                'provider_cost_paise' => $cost !== null ? (int) round((float) $cost * 100) : null,
+                'provider_cost_basis' => $basis,
+            ], fn ($v) => $v !== null);
+            if ($check !== []) {
+                $draft->check->update($check);
             }
         });
         $applied = array_keys($data);
-        if ($price !== null) {
-            $applied[] = 'price_rupees';
+        foreach (['price_rupees' => $price, 'cost_rupees' => $cost, 'cost_basis' => $basis] as $k => $v) {
+            if ($v !== null) {
+                $applied[] = $k;
+            }
         }
         Audit::record('check.setup_imported', $draft->check, ['version' => $draft->version, 'sections' => $applied]);
 
@@ -332,6 +348,8 @@ class BuilderService
             'eagleeye_setup' => 1,
             'check' => $v->check->name,
             'price_rupees' => round($v->check->default_price_paise / 100, 2),
+            'cost_rupees' => $v->check->provider_cost_paise !== null ? round($v->check->provider_cost_paise / 100, 2) : null,
+            'cost_basis' => $v->check->provider_cost_basis,
         ] + array_map(fn ($s) => $v->{$s} ?? [], array_combine(self::SETUP_SECTIONS, self::SETUP_SECTIONS));
     }
 
