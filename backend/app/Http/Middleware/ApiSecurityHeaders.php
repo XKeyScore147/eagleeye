@@ -13,7 +13,7 @@ class ApiSecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('X-Frame-Options', 'DENY');
-        if ($request->is('api/*')) {
+        if ($request->is('api/*', 'portal-api/*')) {
             $response->headers->set('Cache-Control', 'no-store');
         }
 

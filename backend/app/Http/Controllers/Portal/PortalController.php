@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
-/** Customer web portal. Pages get initial props here; actions call /api/v1 with the session. */
+/** Customer web portal. Pages get initial props here; actions call /portal-api/v1 (the customer API on the session). */
 class PortalController extends Controller
 {
     public function __construct(

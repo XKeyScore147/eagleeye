@@ -98,6 +98,8 @@ Route::get('legal/{page}', fn (string $page) => Inertia::render('Portal/Legal', 
 // Opened by the app to sign the browser in (one use, 15 minutes). See WebLinkController.
 Route::get('auth/app-link/{token}', [\App\Http\Controllers\WebLinkController::class, 'consume'])->middleware('throttle:auth')->name('portal.app_link');
 
+Route::prefix('portal-api/v1')->middleware(['auth:web', \App\Http\Middleware\ExpireAppLinkSession::class, 'throttle:api'])->group(base_path('routes/customer.php'));
+
 Route::middleware(['auth:web', \App\Http\Middleware\ExpireAppLinkSession::class])->group(function () {
     Route::post('logout', [PortalController::class, 'logout'])->name('portal.logout');
     Route::get('/', [PortalController::class, 'home'])->name('portal.home');

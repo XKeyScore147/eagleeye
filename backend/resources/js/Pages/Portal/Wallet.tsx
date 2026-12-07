@@ -127,7 +127,7 @@ export default function Wallet({ wallet, can_recharge, status, recharge, transac
                 </Card>
             </div>
 
-            <Card className="mt-6" title="Wallet activity" actions={<a href="/api/v1/wallet/transactions/export" className="inline-flex items-center gap-1 text-xs text-ee-cyan hover:underline"><Download className="size-3.5" />Export CSV</a>}>
+            <Card className="mt-6" title="Wallet activity" actions={<a href="/portal-api/v1/wallet/transactions/export" className="inline-flex items-center gap-1 text-xs text-ee-cyan hover:underline"><Download className="size-3.5" />Export CSV</a>}>
                 {transactions.data.length === 0 ? <EmptyState icon={Clock} title="No transactions yet">Credits, check charges and reversals will appear here.</EmptyState> : (
                     <ul className="divide-y divide-ee-border">
                         {transactions.data.map((t) => (

@@ -1,8 +1,8 @@
 import axios, { AxiosError } from 'axios';
 
-/** Session-authenticated client for /api/v1 (Sanctum stateful cookies + XSRF). */
+/** The portal's client: the customer API on the browser session (+ XSRF), served at /portal-api/v1. */
 export const api = axios.create({
-    baseURL: '/api/v1',
+    baseURL: '/portal-api/v1',
     withCredentials: true,
     withXSRFToken: true,
     headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },

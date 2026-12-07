@@ -31,30 +31,30 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['password', 'password_confirmation', 'code', 'id_number']);
-        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || ($request->expectsJson() && ! $request->header('X-Inertia')));
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*', 'portal-api/*') || ($request->expectsJson() && ! $request->header('X-Inertia')));
 
         $exceptions->render(function (ValidationException $e, Request $request) {
-            if ($request->is('api/*') || ($request->expectsJson() && ! $request->header('X-Inertia'))) {
+            if ($request->is('api/*', 'portal-api/*') || ($request->expectsJson() && ! $request->header('X-Inertia'))) {
                 return response()->json(['error' => ['code' => 'validation_failed', 'message' => 'Check the highlighted fields.', 'details' => ['fields' => $e->errors()]]], 422);
             }
         });
         $exceptions->render(function (AuthenticationException $e, Request $request) {
-            if ($request->is('api/*')) {
+            if ($request->is('api/*', 'portal-api/*')) {
                 return response()->json(['error' => ['code' => 'unauthenticated', 'message' => 'Sign in to continue.']], 401);
             }
         });
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
-            if ($request->is('api/*')) {
+            if ($request->is('api/*', 'portal-api/*')) {
                 return response()->json(['error' => ['code' => 'rate_limited', 'message' => 'Too many requests. Slow down and try again.', 'details' => ['retry_after_seconds' => (int) ($e->getHeaders()['Retry-After'] ?? 60)]]], 429, $e->getHeaders());
             }
         });
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
-            if ($request->is('api/*')) {
+            if ($request->is('api/*', 'portal-api/*')) {
                 return response()->json(['error' => ['code' => 'not_found', 'message' => 'Not found.']], 404);
             }
         });
         $exceptions->render(function (ApiError $e, Request $request) {
-            if ($request->header('X-Inertia') || (! $request->is('api/*') && ! $request->expectsJson())) {
+            if ($request->header('X-Inertia') || (! $request->is('api/*', 'portal-api/*') && ! $request->expectsJson())) {
                 return back()->withErrors(['error' => $e->getMessage()] + array_map(fn ($m) => is_array($m) ? $m[0] : $m, $e->details['fields'] ?? []));
             }
 
@@ -62,7 +62,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
         // Last resort for the API: keep the documented error envelope and never leak internals.
         $exceptions->render(function (Throwable $e, Request $request) {
-            if (! $request->is('api/*') || $e instanceof ApiError) {
+            if (! $request->is('api/*', 'portal-api/*') || $e instanceof ApiError) {
                 return null;
             }
             if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
