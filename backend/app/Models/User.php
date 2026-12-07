@@ -32,6 +32,7 @@ class User extends Authenticatable
             'mobile_verified_at' => 'datetime',
             'status_changed_at' => 'datetime',
             'deletion_requested_at' => 'datetime',
+            'sessions_revoked_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

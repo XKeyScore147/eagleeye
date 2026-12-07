@@ -32,6 +32,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('approvals/{user}/decision', [Admin\ApprovalController::class, 'decide'])->middleware('admin.can:applications.review')->name('approvals.decide');
         Route::get('documents/{document}', [Admin\ApprovalController::class, 'document'])->middleware('admin.can:documents.view')->name('documents.show');
 
+        Route::middleware('admin.can:users.manage')->group(function () {
+            Route::post('users', [Admin\UserManageController::class, 'store'])->name('users.store');
+            Route::get('users/export', [Admin\UserManageController::class, 'export'])->name('users.export');
+            Route::put('users/{user}/profile', [Admin\UserManageController::class, 'updateProfile'])->name('users.profile');
+            Route::post('users/{user}/password', [Admin\UserManageController::class, 'setPassword'])->name('users.password');
+            Route::post('users/{user}/sign-out', [Admin\UserManageController::class, 'signOut'])->name('users.sign-out');
+            Route::post('users/{user}/status', [Admin\UserManageController::class, 'forceStatus'])->name('users.status');
+            Route::delete('users/{user}', [Admin\UserManageController::class, 'destroy'])->name('users.destroy');
+        });
+        Route::post('users/{user}/verify-contact', [Admin\UserManageController::class, 'verifyContact'])->middleware('admin.can:applications.review')->name('users.verify-contact');
         Route::middleware('admin.can:users.view')->group(function () {
             Route::get('users', [Admin\UserController::class, 'index'])->name('users.index');
             Route::get('users/{user}', [Admin\UserController::class, 'show'])->name('users.show');

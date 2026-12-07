@@ -44,6 +44,7 @@ class PortalController extends Controller
             throw ValidationException::withMessages(['identifier' => 'The email, mobile or password is incorrect.']);
         }
         $request->session()->regenerate();
+        $request->session()->put('signed_in_at', now()->getTimestamp());
 
         return redirect()->intended('/');
     }

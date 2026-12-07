@@ -147,13 +147,14 @@ class ApplicationService
         return $user->fresh();
     }
 
-    public function review(User $user, Admin $admin, string $action, ?string $reason, ?string $internalNote, array $requestedFields = []): User
+    /** $force (super admin): approve or reject from any status, e.g. a customer the team set up by hand. */
+    public function review(User $user, Admin $admin, string $action, ?string $reason, ?string $internalNote, array $requestedFields = [], bool $force = false): User
     {
         if (! isset(self::TRANSITIONS[$action])) {
             throw new ApiError('invalid_action', 'Unknown review action.', 422);
         }
         [$from, $to] = self::TRANSITIONS[$action];
-        if (! in_array($user->status, $from, true)) {
+        if (! in_array($user->status, $from, true) && ! ($force && in_array($action, ['approve', 'reject'], true) && $user->status !== $to)) {
             throw new ApiError('invalid_transition', "Cannot $action an account that is ".str_replace('_', ' ', $user->status).'.', 409);
         }
         if (in_array($action, ['request_info', 'reject', 'suspend'], true) && blank($reason)) {

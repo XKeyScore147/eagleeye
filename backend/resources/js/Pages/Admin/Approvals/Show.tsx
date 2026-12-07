@@ -1,4 +1,4 @@
-import { Link, useForm } from '@inertiajs/react';
+import { router, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, Circle, ExternalLink, FileText, Lock } from 'lucide-react';
 import { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
@@ -33,8 +33,8 @@ export default function Show({ applicant, application, documents, requirements, 
                         <dl className="grid gap-4 text-sm sm:grid-cols-2">
                             <div><dt className="text-ee-muted">Full name</dt><dd>{applicant.name}</dd></div>
                             <div><dt className="text-ee-muted">Account created</dt><dd>{formatDate(applicant.created_at)}</dd></div>
-                            <div><dt className="text-ee-muted">Email</dt><dd className="flex items-center gap-2">{applicant.email}{applicant.email_verified_at ? <Badge tone="green">OTP verified</Badge> : <Badge tone="amber">Unverified</Badge>}</dd></div>
-                            <div><dt className="text-ee-muted">Mobile</dt><dd className="flex items-center gap-2">{applicant.mobile}{applicant.mobile_verified_at ? <Badge tone="green">OTP verified</Badge> : <Badge tone="amber">Unverified</Badge>}</dd></div>
+                            <div><dt className="text-ee-muted">Email</dt><dd className="flex items-center gap-2">{applicant.email}{applicant.email_verified_at ? <Badge tone="green">Verified</Badge> : <><Badge tone="amber">Unverified</Badge><button type="button" className="text-xs text-ee-cyan hover:underline" onClick={() => window.confirm('Mark this email as verified? Do this only if you confirmed it yourself (e.g. on a call).') && router.post(`/admin/users/${applicant.id}/verify-contact`, { field: 'email', verified: true }, { preserveScroll: true })}>Mark verified</button></>}</dd></div>
+                            <div><dt className="text-ee-muted">Mobile</dt><dd className="flex items-center gap-2">{applicant.mobile}{applicant.mobile_verified_at ? <Badge tone="green">Verified</Badge> : <><Badge tone="amber">Unverified</Badge><button type="button" className="text-xs text-ee-cyan hover:underline" onClick={() => window.confirm('Mark this mobile as verified? Do this only if you confirmed it yourself (e.g. on a call).') && router.post(`/admin/users/${applicant.id}/verify-contact`, { field: 'mobile', verified: true }, { preserveScroll: true })}>Mark verified</button></>}</dd></div>
                             <div><dt className="text-ee-muted">ID proof</dt><dd>{application.id_type ?? '—'}</dd></div>
                             {application.id_number_masked && <div><dt className="text-ee-muted">ID number</dt><dd className="font-mono">{application.id_number_masked}</dd></div>}
                             <div className="sm:col-span-2"><dt className="text-ee-muted">Intended use</dt><dd className="whitespace-pre-line">{application.intended_use ?? '—'}</dd></div>

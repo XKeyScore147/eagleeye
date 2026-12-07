@@ -40,6 +40,7 @@ class WebLinkController extends Controller
         }
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+        $request->session()->put('signed_in_at', now()->getTimestamp());
         $request->session()->put('app_link_expires_at', now()->addMinutes(self::MINUTES)->getTimestamp());
         Audit::record('auth.app_link_used', $user, ['page' => $entry['page']]);
 

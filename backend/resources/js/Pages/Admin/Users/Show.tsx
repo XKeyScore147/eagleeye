@@ -1,5 +1,5 @@
-import { Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, Plus, Undo2 } from 'lucide-react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { ArrowLeft, BadgeCheck, KeyRound, LogOut, Pencil, Plus, ShieldOff, Trash2, Undo2, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Mono, OutcomeBadge, Select, Table, Td, Textarea, cx, statusTone } from '@/Components/ui';
@@ -8,17 +8,32 @@ import { LedgerRow, Money, WalletSummary } from '@/types';
 
 type CheckRow = { id: number; slug: string; name: string; access_policy: string; live: boolean; default_price: Money; rule: { granted: boolean; price_override_paise: number | null; daily_limit: number | null } | null; effective_access: boolean; effective_price: Money };
 type Props = {
-    profile: { id: number; name: string; email: string; mobile: string; status: string; status_label: string; status_reason: string | null; created_at: string; email_verified: boolean; mobile_verified: boolean };
+    profile: { id: number; name: string; email: string; mobile: string; status: string; status_label: string; status_reason: string | null; created_at: string; email_verified: boolean; mobile_verified: boolean; email_verified_at: string | null; mobile_verified_at: string | null };
     wallet: WalletSummary;
     ledger: LedgerRow[];
     checks: CheckRow[];
     runs: { reference: string; check: string; outcome: string | null; status: string; charged: string; failure_code: string | null; at: string }[];
     credit_methods: Record<string, string>;
-    can: { adjust_wallet: boolean; pricing: boolean; suspend: boolean; review: boolean };
+    can: { adjust_wallet: boolean; pricing: boolean; suspend: boolean; review: boolean; manage: boolean };
+    sessions: { id: number; client: string; device_name: string | null; ip_address: string | null; created_at: string | null; last_seen_at: string | null; revoked: boolean }[];
+    history: { id: number; action: string; actor: string; at: string | null }[];
     request_key: string;
 };
 
-export default function Show({ profile, wallet, ledger, checks, runs, credit_methods, can, request_key }: Props) {
+export default function Show({ profile, wallet, ledger, checks, runs, credit_methods, can, request_key, sessions, history }: Props) {
+    const [modal, setModal] = useState<null | 'edit' | 'password' | 'delete' | 'reject'>(null);
+    const edit = useForm({ name: profile.name, email: profile.email, mobile: profile.mobile, mark_verified: true });
+    const pw = useForm({ password: '', sign_out: true });
+    const del = useForm({ confirm_email: '' });
+    const rej = useForm({ action: 'reject', reason: '' });
+    const post = (url: string, data: Record<string, string | boolean> = {}, confirmText?: string) => {
+        if (confirmText && !window.confirm(confirmText)) return;
+        router.post(url, data, { preserveScroll: true });
+    };
+    const verifyBtn = (field: 'email' | 'mobile', verified: boolean) => can.review && (
+        <button type="button" onClick={() => post(`/admin/users/${profile.id}/verify-contact`, { field, verified: !verified }, verified ? `Mark this ${field} as NOT verified?` : `Mark this ${field} as verified? Do this only if you confirmed it yourself (e.g. on a call).`)}
+            className="ml-2 text-xs text-ee-cyan hover:underline">{verified ? 'Undo' : 'Mark verified'}</button>
+    );
     const [creditOpen, setCreditOpen] = useState(false);
     const [step, setStep] = useState<'edit' | 'confirm'>('edit');
     const credit = useForm({ amount_rupees: '', method: 'bank_transfer', reason: '', external_reference: '', request_key, confirmed: false });
@@ -47,8 +62,8 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
                         <dl className="grid gap-3 text-sm sm:grid-cols-2">
                             <div><dt className="text-ee-muted">User ID</dt><dd className="font-mono">#{profile.id}</dd></div>
                             <div><dt className="text-ee-muted">Joined</dt><dd>{formatDate(profile.created_at)}</dd></div>
-                            <div><dt className="text-ee-muted">Email</dt><dd>{profile.email} {profile.email_verified && <Badge tone="green">Verified</Badge>}</dd></div>
-                            <div><dt className="text-ee-muted">Mobile</dt><dd>{profile.mobile} {profile.mobile_verified && <Badge tone="green">Verified</Badge>}</dd></div>
+                            <div><dt className="text-ee-muted">Email</dt><dd>{profile.email} {profile.email_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="amber">Not verified</Badge>}{verifyBtn('email', profile.email_verified)}</dd></div>
+                            <div><dt className="text-ee-muted">Mobile</dt><dd>{profile.mobile} {profile.mobile_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="amber">Not verified</Badge>}{verifyBtn('mobile', profile.mobile_verified)}</dd></div>
                             {profile.status_reason && <div className="sm:col-span-2"><dt className="text-ee-muted">Status reason</dt><dd>{profile.status_reason}</dd></div>}
                         </dl>
                         {can.review && <div className="mt-4"><Link href={`/admin/approvals/${profile.id}`} className="text-sm text-ee-cyan hover:underline">Application, documents and status actions →</Link></div>}
@@ -97,8 +112,44 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
                             ))}
                         </Table>
                     </Card>
+
+                    <Card title="Sign-ins">
+                        <Table head={['Device', 'Client', 'IP', 'Signed in', 'Last seen', '']} empty={sessions.length === 0 ? <p className="p-4 text-sm text-ee-muted">No app sign-ins yet.</p> : undefined}>
+                            {sessions.map((x) => (
+                                <tr key={x.id}>
+                                    <Td>{x.device_name ?? '—'}</Td><Td>{x.client}</Td><Td mono>{x.ip_address ?? '—'}</Td>
+                                    <Td className="text-xs">{x.created_at ? formatDate(x.created_at) : '—'}</Td><Td className="text-xs">{x.last_seen_at ? formatDate(x.last_seen_at) : '—'}</Td>
+                                    <Td>{x.revoked ? <Badge tone="neutral" icon={false}>Signed out</Badge> : <Badge tone="green" icon={false}>Active</Badge>}</Td>
+                                </tr>
+                            ))}
+                        </Table>
+                    </Card>
+
+                    <Card title="Account history">
+                        {history.length === 0 ? <p className="text-sm text-ee-muted">Nothing recorded yet.</p> : (
+                            <ol className="space-y-2 text-sm">
+                                {history.map((h) => (
+                                    <li key={h.id} className="flex flex-wrap gap-x-3"><span className="w-40 shrink-0 text-xs text-ee-muted">{h.at ? formatDate(h.at) : ''}</span><Mono>{h.action}</Mono><span className="text-ee-muted">by {h.actor}</span></li>
+                                ))}
+                            </ol>
+                        )}
+                    </Card>
                 </div>
                 <aside className="space-y-6">
+                    {can.manage && (
+                        <Card title="Account controls">
+                            <div className="grid gap-2">
+                                <Button variant="secondary" onClick={() => { edit.setData({ name: profile.name, email: profile.email, mobile: profile.mobile, mark_verified: true }); edit.clearErrors(); setModal('edit'); }}><Pencil className="size-4" />Edit name, email, mobile</Button>
+                                {profile.status !== 'approved' && profile.status !== 'suspended' && <Button variant="secondary" onClick={() => post(`/admin/users/${profile.id}/status`, { action: 'approve' }, 'Approve this customer now? They can run checks once their wallet has money.')}><UserCheck className="size-4" />Approve now</Button>}
+                                {profile.status !== 'rejected' && profile.status !== 'approved' && profile.status !== 'suspended' && <Button variant="secondary" onClick={() => { rej.reset(); setModal('reject'); }}><ShieldOff className="size-4" />Reject</Button>}
+                                {!(profile.email_verified && profile.mobile_verified) && <Button variant="secondary" onClick={() => post(`/admin/users/${profile.id}/verify-contact`, { field: 'both', verified: true }, 'Mark the email and mobile as verified? Do this only if you confirmed them yourself.')}><BadgeCheck className="size-4" />Approve contact details</Button>}
+                                <Button variant="secondary" onClick={() => { pw.reset(); pw.clearErrors(); setModal('password'); }}><KeyRound className="size-4" />Set new password</Button>
+                                <Button variant="secondary" onClick={() => post(`/admin/users/${profile.id}/sign-out`, {}, 'Sign this customer out of the app and the web portal on every device?')}><LogOut className="size-4" />Sign out everywhere</Button>
+                                {can.review && <Link href={`/admin/approvals/${profile.id}`} className="text-center text-sm text-ee-cyan hover:underline">Suspend / reinstate and documents →</Link>}
+                                <Button variant="danger" onClick={() => { del.reset(); del.clearErrors(); setModal('delete'); }}><Trash2 className="size-4" />Delete customer</Button>
+                            </div>
+                        </Card>
+                    )}
                     <div className="ee-angle border border-ee-cyan/30 bg-ee-surface p-5">
                         <p className="text-xs uppercase tracking-wider text-ee-muted">Available</p>
                         <p className="font-display text-3xl font-semibold">{wallet.available.formatted}</p>
@@ -157,6 +208,30 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
                     </Select></Field>
                     <Field label="Price override (₹)" htmlFor="po" hint={`Leave blank to use the default ${ruleFor?.default_price.formatted}.`} error={rule.errors.price_override_paise}><Input id="po" inputMode="decimal" value={rule.data.price_override_paise ?? ''} onChange={(e) => rule.setData('price_override_paise', e.target.value)} /></Field>
                     <Field label="Daily limit" htmlFor="dl" hint="Blank uses the check's limit." error={rule.errors.daily_limit}><Input id="dl" inputMode="numeric" value={rule.data.daily_limit ?? ''} onChange={(e) => rule.setData('daily_limit', e.target.value)} /></Field>
+                </div>
+            </Modal>
+            <Modal open={modal === 'edit'} onClose={() => setModal(null)} title="Edit customer" footer={<><Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button><Button loading={edit.processing} onClick={() => edit.put(`/admin/users/${profile.id}/profile`, { preserveScroll: true, onSuccess: () => setModal(null) })}>Save</Button></>}>
+                <div className="space-y-4">
+                    <Field label="Full name" htmlFor="en" error={edit.errors.name}><Input id="en" value={edit.data.name} onChange={(e) => edit.setData('name', e.target.value)} /></Field>
+                    <Field label="Email" htmlFor="ee" error={edit.errors.email}><Input id="ee" type="email" value={edit.data.email} onChange={(e) => edit.setData('email', e.target.value)} /></Field>
+                    <Field label="Mobile (with country code)" htmlFor="em" error={edit.errors.mobile}><Input id="em" inputMode="tel" value={edit.data.mobile} onChange={(e) => edit.setData('mobile', e.target.value)} /></Field>
+                    <Checkbox id="emv" label="I confirmed the new email / mobile (keep them verified)" checked={edit.data.mark_verified} onChange={(v) => edit.setData('mark_verified', v)} />
+                    <p className="text-xs text-ee-muted">Untick to make the customer verify a changed email or mobile by OTP. The change is recorded in the audit log.</p>
+                </div>
+            </Modal>
+            <Modal open={modal === 'password'} onClose={() => setModal(null)} title="Set new password" footer={<><Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button><Button loading={pw.processing} onClick={() => pw.post(`/admin/users/${profile.id}/password`, { preserveScroll: true, onSuccess: () => setModal(null) })}>Set password</Button></>}>
+                <div className="space-y-4">
+                    <Field label="New password" htmlFor="np" error={pw.errors.password} hint="At least 8 characters with a letter and a number. Leave empty to generate one (shown to you once)."><Input id="np" type="text" autoComplete="off" value={pw.data.password} onChange={(e) => pw.setData('password', e.target.value)} /></Field>
+                    <Checkbox id="so" label="Also sign them out on every device" checked={pw.data.sign_out} onChange={(v) => pw.setData('sign_out', v)} />
+                </div>
+            </Modal>
+            <Modal open={modal === 'reject'} onClose={() => setModal(null)} title="Reject customer" footer={<><Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button><Button variant="danger" loading={rej.processing} onClick={() => rej.post(`/admin/users/${profile.id}/status`, { preserveScroll: true, onSuccess: () => setModal(null) })}>Reject</Button></>}>
+                <Field label="Reason (sent to the customer)" htmlFor="rr" error={rej.errors.reason} required><Textarea id="rr" rows={3} value={rej.data.reason} onChange={(e) => rej.setData('reason', e.target.value)} /></Field>
+            </Modal>
+            <Modal open={modal === 'delete'} onClose={() => setModal(null)} title="Delete customer" footer={<><Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button><Button variant="danger" disabled={del.data.confirm_email !== profile.email} loading={del.processing} onClick={() => del.delete(`/admin/users/${profile.id}`)}>Delete permanently</Button></>}>
+                <div className="space-y-4 text-sm">
+                    <Alert tone="rose">Their name, email and mobile are erased and they are signed out everywhere. Payments, checks and audit records are kept. {wallet.available.paise > 0 && <>The remaining balance of <b>{wallet.available.formatted}</b> goes to billing review for a refund.</>} Consider <b>Suspend</b> instead if you may need them back.</Alert>
+                    <Field label={<>Type <Mono>{profile.email}</Mono> to confirm</>} htmlFor="de" error={del.errors.confirm_email}><Input id="de" value={del.data.confirm_email} onChange={(e) => del.setData('confirm_email', e.target.value)} /></Field>
                 </div>
             </Modal>
         </AdminLayout>
