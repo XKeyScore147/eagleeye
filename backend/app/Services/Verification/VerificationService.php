@@ -266,11 +266,29 @@ class VerificationService
         return $ref;
     }
 
-    public function present(VerificationRequest $r): array
+    /**
+     * A run as the client or an admin sees it.
+     *
+     * Clients see a result once: $deliver hands it over (the run response, the first poll after
+     * completion, or opening it) and records that; every later view shows the history without it.
+     * Lists never deliver. Admins ($audience = 'admin') always see the stored result.
+     */
+    public function present(VerificationRequest $r, bool $deliver = false, string $audience = 'client'): array
     {
         $r->loadMissing(['check', 'result', 'version']);
         $result = $r->result;
         $expired = $result && $result->expires_at && $result->expires_at->isPast();
+        $showable = $result && ! $expired;
+
+        if ($audience === 'admin') {
+            $show = $showable;
+        } elseif ($showable && $deliver && $r->result_viewed_at === null) {
+            // Claimed in one statement, so two simultaneous requests cannot both receive it.
+            $show = VerificationRequest::whereKey($r->getKey())->whereNull('result_viewed_at')->update(['result_viewed_at' => now()]) === 1;
+            $r->result_viewed_at = $show ? now() : ($r->fresh()->result_viewed_at ?? now());
+        } else {
+            $show = false;
+        }
 
         return [
             'reference' => $r->reference,
@@ -287,8 +305,13 @@ class VerificationService
             'charged' => Money::toArray((int) $r->charged_paise),
             'failure' => $r->failure_code ? ['code' => $r->failure_code, 'message' => OutcomeEvaluator::failureMessage($r->failure_code)] : null,
             'inputs' => $this->presentInputs($r),
-            'result' => $result && ! $expired ? ['fields' => $result->fields, 'rows' => $result->rows] : null,
+            'result' => $show ? ['fields' => $result->fields, 'rows' => $result->rows] : null,
             'result_expired' => (bool) $expired,
+            // Shown once already (to the client); the result is not shown again.
+            'result_viewed' => $audience === 'client' && ! $show && $r->result_viewed_at !== null,
+            // Not yet shown: opening the run will show it, once.
+            'result_available' => $audience === 'client' && ! $show && $showable && $r->result_viewed_at === null,
+            'result_viewed_at' => $r->result_viewed_at?->toIso8601String(),
             'provider_reference' => $r->provider_reference,
             'created_at' => $r->created_at?->toIso8601String(),
             'completed_at' => $r->completed_at?->toIso8601String(),

@@ -85,7 +85,7 @@ export function ResultFields({ fields, rows, compact }: { fields: ResultField[];
 }
 
 /** Full result: outcome first, then mapped fields, amount charged and a copyable reference. */
-export default function ResultView({ run, compact }: { run: Run; compact?: boolean }) {
+export default function ResultView({ run, compact, admin }: { run: Run; compact?: boolean; admin?: boolean }) {
     const outcome = (run.outcome ?? 'pending') as keyof typeof OUTCOME;
     return (
         <div className="space-y-4">
@@ -94,7 +94,9 @@ export default function ResultView({ run, compact }: { run: Run; compact?: boole
                 title={run.check.name}
                 subtitle={outcome === 'failed' ? run.failure?.message : outcome === 'no_match' ? 'The lookup completed and found no matching record.' : undefined}
             />
+            {run.result && !admin && <p role="note" className="rounded-ee border border-ee-amber/40 bg-ee-amber/10 p-3 text-sm text-ee-amber">This result is shown only once. Copy or note what you need now: it will not be shown again after you leave this page.</p>}
             {run.result && <ResultFields fields={run.result.fields} rows={run.result.rows} compact={compact} />}
+            {run.result_viewed && <p className="rounded-ee border border-ee-border bg-ee-surface p-3 text-sm text-ee-muted">This result was shown once{run.result_viewed_at ? ` on ${formatDate(run.result_viewed_at)}` : ''} and is not shown again. The record of the check stays in your history.</p>}
             {run.result_expired && <p className="text-sm text-ee-muted">This result is past its retention period and is no longer stored.</p>}
             <dl className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-ee border border-ee-border bg-ee-surface p-3">

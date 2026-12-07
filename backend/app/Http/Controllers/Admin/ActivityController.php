@@ -43,7 +43,7 @@ class ActivityController extends Controller
         $run->load(['attempts', 'user', 'reservation', 'version']);
 
         return Inertia::render('Admin/Activity/Show', [
-            'run' => $service->present($run) + [
+            'run' => $service->present($run, audience: 'admin') + [
                 'user' => ['id' => $run->user_id, 'name' => $run->user?->name, 'email' => $run->user?->email],
                 'client' => $run->client, 'purpose' => $run->purpose, 'consent_version' => $run->consent_version,
                 'reservation' => $run->reservation ? ['status' => $run->reservation->status, 'amount' => Money::format((int) $run->reservation->amount_paise), 'release_reason' => $run->reservation->release_reason, 'settlement_reference' => $run->reservation->settlement_reference] : null,

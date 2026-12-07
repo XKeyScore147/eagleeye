@@ -49,6 +49,9 @@ export type Run = {
     inputs: { key: string; label: string; value: string }[];
     result: { fields: ResultField[]; rows: ResultSection[] } | null;
     result_expired: boolean;
+    result_viewed?: boolean;
+    result_available?: boolean;
+    result_viewed_at?: string | null;
     provider_reference: string | null;
     created_at: string;
     completed_at: string | null;

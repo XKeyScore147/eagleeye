@@ -54,7 +54,7 @@ class CheckController extends Controller
 
         $replayed = ! $run->wasRecentlyCreated;
 
-        return response()->json(['data' => $this->verifications->present($run), 'replayed' => $replayed], $run->isFinal() ? ($replayed ? 200 : 201) : 202);
+        return response()->json(['data' => $this->verifications->present($run, deliver: true), 'replayed' => $replayed], $run->isFinal() ? ($replayed ? 200 : 201) : 202);
     }
 
     public function runs(Request $request)
@@ -89,6 +89,6 @@ class CheckController extends Controller
         $run = VerificationRequest::where('user_id', $request->user()->id)->where('reference', $reference)->first()
             ?? throw new ApiError('not_found', 'Verification not found.', 404);
 
-        return response()->json(['data' => $this->verifications->present($run)]);
+        return response()->json(['data' => $this->verifications->present($run, deliver: true)]);
     }
 }

@@ -227,6 +227,9 @@ class Run {
   List<ResultSection> get sections =>
       _list(j['result']?['rows'], ResultSection.new);
   bool get resultExpired => j['result_expired'] == true;
+  bool get resultViewed => j['result_viewed'] == true;
+  bool get resultAvailable => j['result_available'] == true;
+  bool get hasResult => j['result'] != null;
   String? get providerReference => j['provider_reference'] as String?;
   DateTime? get createdAt =>
       DateTime.tryParse((j['created_at'] ?? '').toString())?.toLocal();

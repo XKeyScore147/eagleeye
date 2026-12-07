@@ -30,6 +30,7 @@ class VerificationRequest extends Model
             'consent_accepted_at' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
+            'result_viewed_at' => 'datetime',
         ];
     }
 

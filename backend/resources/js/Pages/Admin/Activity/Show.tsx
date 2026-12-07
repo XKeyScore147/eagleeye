@@ -19,7 +19,7 @@ export default function Show({ run }: { run: AdminRun }) {
             <Link href="/admin/activity" className="mb-4 inline-flex items-center gap-1 text-sm text-ee-muted hover:text-ee-cyan"><ArrowLeft className="size-4" />Activity</Link>
             <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
                 <div className="space-y-6">
-                    <Card title="Result as the user sees it"><ResultView run={run} /></Card>
+                    <Card title="Result as the user sees it"><ResultView run={run} admin /></Card>
                     <Card title="Provider attempts">
                         <p className="mb-3 text-xs text-ee-muted">Attempts are never retried automatically when the outcome is ambiguous. Each attempt is listed exactly as recorded.</p>
                         <Table head={['When', 'Env', 'Request', 'HTTP', 'Time', 'Mapped', 'Diagnostic']}>

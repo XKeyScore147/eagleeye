@@ -95,7 +95,7 @@ class PortalController extends Controller
     {
         $run = VerificationRequest::where('user_id', $request->user()->id)->where('reference', $reference)->firstOrFail();
 
-        return Inertia::render('Portal/Result', ['run' => $this->verifications->present($run)]);
+        return Inertia::render('Portal/Result', ['run' => $this->verifications->present($run, deliver: true)]);
     }
 
     public function wallet(Request $request)

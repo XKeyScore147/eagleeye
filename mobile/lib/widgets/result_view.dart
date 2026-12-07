@@ -131,6 +131,20 @@ class ResultBody extends StatelessWidget {
             ),
           ],
         ),
+        if (run.hasResult) ...[
+          const SizedBox(height: 12),
+          const Notice(
+            tone: Tone.amber,
+            message: 'This result is shown only once. Copy or note what you need now: it will not be shown again after you leave this screen.',
+          ),
+        ],
+        if (run.resultViewed) ...[
+          const SizedBox(height: 12),
+          const Notice(
+            tone: Tone.cyan,
+            message: 'This result was shown once and is not shown again. The record of the check stays in your history.',
+          ),
+        ],
         if (run.resultExpired) ...[
           const SizedBox(height: 12),
           const Notice(

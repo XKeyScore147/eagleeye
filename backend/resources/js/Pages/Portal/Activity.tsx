@@ -56,7 +56,7 @@ export default function Activity({ checks, retention_days }: { checks: { slug: s
                                 <span className="text-ee-cyan"><CheckIcon name={r.check.icon} /></span>
                                 <span className="min-w-0 flex-1">
                                     <span className="block text-sm font-medium">{r.check.name} <span className="text-ee-muted">· {r.inputs.map((i) => i.value).join(', ')}</span></span>
-                                    <span className="text-xs text-ee-muted"><Mono>{r.reference}</Mono> · {formatDate(r.created_at)}{r.result_expired && ' · result expired'}</span>
+                                    <span className="text-xs text-ee-muted"><Mono>{r.reference}</Mono> · {formatDate(r.created_at)}{r.result_expired && ' · result expired'}{r.result_viewed && ' · result viewed'}{r.result_available && <span className="text-ee-cyan"> · result ready, shown once</span>}</span>
                                 </span>
                                 <OutcomeBadge outcome={r.outcome} />
                                 <span className="w-20 text-right text-sm">{r.charged.paise ? `-${r.charged.formatted}` : '₹0.00'}</span>
