@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Activity, BadgeCheck, TrendingUp, Bell, Code2, CreditCard, LayoutDashboard, LogOut, Menu, ScrollText, Users, X } from 'lucide-react';
+import { Activity, BadgeCheck, Send, TrendingUp, Bell, Code2, CreditCard, LayoutDashboard, LogOut, Menu, ScrollText, Users, X } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { EagleMark } from '@/Components/Brand';
 import Flash from '@/Components/Flash';
@@ -16,6 +16,7 @@ const items = [
     { href: '/admin/profit', label: 'Profit & Loss', icon: TrendingUp, perm: 'payments.manage' },
     { href: '/admin/payments', label: 'Payments', icon: CreditCard, perm: 'payments.manage' },
     { href: '/admin/notifications', label: 'Notifications', icon: Bell, perm: 'notifications.manage' },
+    { href: '/admin/delivery', label: 'OTP & Email', icon: Send, perm: 'notifications.manage' },
     { href: '/admin/audit', label: 'Audit Logs', icon: ScrollText, perm: 'audit.view' },
 ];
 

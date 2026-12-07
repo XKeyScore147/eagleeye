@@ -16,11 +16,11 @@ export default function Index({ templates, deliveries, drivers }: { templates: T
     return (
         <AdminLayout title="Notifications">
             <div className="mb-6 grid gap-4 sm:grid-cols-3">
-                <Card><p className="text-xs text-ee-muted">SMS driver</p><p className="font-display text-lg">{drivers.sms}</p></Card>
+                <Card><p className="text-xs text-ee-muted">Mobile OTP driver</p><p className="font-display text-lg">{drivers.sms}</p></Card>
                 <Card><p className="text-xs text-ee-muted">Email driver</p><p className="font-display text-lg">{drivers.email}</p></Card>
                 <Card><p className="text-xs text-ee-muted">Notify on rejection</p><p className="font-display text-lg">{drivers.notify_on_rejection ? 'Yes' : 'No'}</p></Card>
             </div>
-            {(drivers.sms === 'log' || drivers.email === 'log') && <div className="mb-6"><Alert tone="amber">A log driver is active: messages are written to the application log, not delivered. Configure SMS_DRIVER and MAIL_MAILER before going live.</Alert></div>}
+            {(drivers.sms === 'log' || drivers.email === 'log') && <div className="mb-6"><Alert tone="amber">A log driver is active: messages are written to the application log, not delivered. Set up SMTP and WhatsApp/SMS under <a href="/admin/delivery" className="underline">OTP &amp; Email</a> before going live.</Alert></div>}
             <Card title="Templates">
                 <p className="mb-3 text-xs text-ee-muted">Variables: <Mono>{'{{name}}'}</Mono> <Mono>{'{{code}}'}</Mono> <Mono>{'{{minutes}}'}</Mono> <Mono>{'{{reason}}'}</Mono> <Mono>{'{{amount}}'}</Mono> <Mono>{'{{app_name}}'}</Mono> <Mono>{'{{portal_url}}'}</Mono></p>
                 <Table head={['Template', 'Channel', 'Content', 'Status', '']}>

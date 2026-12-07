@@ -3,11 +3,9 @@
 namespace App\Providers;
 
 use App\Models\Admin;
+use App\Services\Notifications\ConfiguredEmailSender;
+use App\Services\Notifications\ConfiguredMobileSender;
 use App\Services\Notifications\EmailSender;
-use App\Services\Notifications\HttpSmsSender;
-use App\Services\Notifications\LogEmailSender;
-use App\Services\Notifications\LogSmsSender;
-use App\Services\Notifications\MailEmailSender;
 use App\Services\Notifications\SmsSender;
 use App\Services\Payments\FakeRazorpayGateway;
 use App\Services\Payments\LiveRazorpayGateway;
@@ -23,14 +21,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(SmsSender::class, fn () => match (config('eagleeye.notifications.sms_driver')) {
-            'http' => new HttpSmsSender,
-            default => new LogSmsSender,
-        });
-        $this->app->singleton(EmailSender::class, fn () => match (config('eagleeye.notifications.email_driver')) {
-            'mail' => new MailEmailSender,
-            default => new LogEmailSender,
-        });
+        // Chosen at send time from Notifications → OTP & Email delivery (falling back to .env).
+        $this->app->singleton(SmsSender::class, ConfiguredMobileSender::class);
+        $this->app->singleton(EmailSender::class, ConfiguredEmailSender::class);
         $this->app->singleton(RazorpayGateway::class, fn () => config('services.razorpay.mode') === 'live'
             ? new LiveRazorpayGateway
             : new FakeRazorpayGateway);

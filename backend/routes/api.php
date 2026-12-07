@@ -48,6 +48,7 @@ Route::prefix('v1')->group(function () {
         Route::get('runs', [CheckController::class, 'runs']);
         Route::get('runs/{reference}', [CheckController::class, 'showRun']);
 
+        Route::post('web-login-link', [\App\Http\Controllers\WebLinkController::class, 'issue'])->middleware('throttle:otp');
         Route::get('wallet', [WalletController::class, 'show']);
         Route::get('wallet/transactions', [WalletController::class, 'transactions']);
         Route::get('wallet/transactions/export', [WalletController::class, 'export']);

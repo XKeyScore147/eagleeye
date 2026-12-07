@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/hero_art.dart';
 
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 44});
@@ -34,11 +35,11 @@ class WelcomeScreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SizedBox(height: 32),
+            const SizedBox(height: 16),
             const Align(alignment: Alignment.centerLeft, child: BrandMark()),
-            const Spacer(),
-            Text('OSINT checks on people, businesses and vehicles in seconds.', style: Ee.display(30)),
-            const SizedBox(height: 12),
+            const Expanded(child: Padding(padding: EdgeInsets.symmetric(vertical: 28, horizontal: 12), child: HeroArt())),
+            Text('OSINT checks on people, businesses and vehicles in seconds.', style: Ee.display(28)),
+            const SizedBox(height: 10),
             const Text('Prepaid checks. You are charged only for a completed result: Found or Not found.', style: TextStyle(color: Ee.muted, fontSize: 15)),
             const SizedBox(height: 32),
             FilledButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())), child: const Text('Create account')),

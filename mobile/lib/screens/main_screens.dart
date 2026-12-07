@@ -224,25 +224,27 @@ class _WalletTabState extends State<WalletTab> {
     }
   }
 
+  bool _opening = false;
+
+  /// Opens the web portal's recharge page already signed in: the server gives a one-time
+  /// link (valid 15 minutes) so the browser does not ask for the password again.
   Future<void> _recharge() async {
-    final url = _wallet?.rechargeUrl ?? SessionScope.read(context).settings?.rechargeUrl ?? '';
+    final fallback = _wallet?.rechargeUrl ?? SessionScope.read(context).settings?.rechargeUrl ?? '';
     if (AppConfig.nativeCheckout) {
       toast(context, 'Native checkout is enabled in this build but not configured. Using the web portal.');
     }
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Recharge on the web', style: Ee.display(18)),
-          const SizedBox(height: 8),
-          const Text('Wallet recharges are paid securely through Razorpay in the EagleEye web portal. Sign in with the same account; your new balance appears here as soon as the payment is confirmed.', style: TextStyle(color: Ee.muted)),
-          const SizedBox(height: 16),
-          FilledButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.open_in_new), label: const Text('Open web portal')),
-        ]),
-      ),
-    );
-    if (ok == true && url.isNotEmpty) await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    setState(() => _opening = true);
+    var url = fallback;
+    try {
+      final res = await SessionScope.read(context).api.post('/web-login-link', {'page': '/wallet'});
+      url = (res['data']?['url'] ?? fallback).toString();
+    } catch (_) {
+      // Older server or offline: open the plain page (it asks to sign in).
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+    if (url.isNotEmpty) await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (mounted) toast(context, 'Pay in the browser. Your new balance shows here once the payment is confirmed.');
   }
 
   @override
@@ -262,7 +264,7 @@ class _WalletTabState extends State<WalletTab> {
               Expanded(child: _kv('Reserved for running checks', w.reserved.formatted, color: w.reserved.paise > 0 ? Ee.amber : null)),
             ]),
             const SizedBox(height: 14),
-            if (w.canRecharge) FilledButton.icon(onPressed: _recharge, icon: const Icon(Icons.add), label: const Text('Recharge wallet')),
+            if (w.canRecharge) FilledButton.icon(onPressed: _opening ? null : _recharge, icon: _opening ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add), label: const Text('Recharge wallet')),
           ]),
         ),
         const SizedBox(height: 20),

@@ -19,14 +19,15 @@ class AppSetting extends Model
 
     public static function get(string $key, mixed $default = null): mixed
     {
-        $row = Cache::remember("setting:$key", 60, fn () => static::find($key));
+        // Cache plain values, not the model: the cache refuses to unserialize objects.
+        $value = Cache::remember("setting:v2:$key", 60, fn () => ['v' => static::find($key)?->value['v'] ?? null]);
 
-        return $row ? ($row->value['v'] ?? $default) : $default;
+        return $value['v'] ?? $default;
     }
 
     public static function put(string $key, mixed $value): void
     {
         static::updateOrCreate(['key' => $key], ['value' => ['v' => $value]]);
-        Cache::forget("setting:$key");
+        Cache::forget("setting:v2:$key");
     }
 }

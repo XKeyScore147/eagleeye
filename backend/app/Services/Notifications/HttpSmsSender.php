@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
  */
 class HttpSmsSender implements SmsSender
 {
-    public function send(string $toE164, string $message): array
+    public function send(string $toE164, string $message, array $vars = []): array
     {
         $cfg = config('eagleeye.notifications.sms_http');
         if (empty($cfg['url'])) {

@@ -80,6 +80,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::middleware('admin.can:notifications.manage')->group(function () {
             Route::get('notifications', [Admin\NotificationController::class, 'index'])->name('notifications.index');
             Route::post('notifications', [Admin\NotificationController::class, 'save'])->name('notifications.save');
+            Route::get('delivery', [Admin\DeliveryController::class, 'index'])->name('delivery.index');
+            Route::post('delivery', [Admin\DeliveryController::class, 'save'])->name('delivery.save');
+            Route::post('delivery/test', [Admin\DeliveryController::class, 'test'])->middleware('throttle:10,1')->name('delivery.test');
         });
         Route::get('audit', [Admin\AuditController::class, 'index'])->middleware('admin.can:audit.view')->name('audit.index');
     });
@@ -92,7 +95,10 @@ Route::middleware('guest:web')->group(function () {
 });
 Route::get('legal/{page}', fn (string $page) => Inertia::render('Portal/Legal', ['page' => $page]))->whereIn('page', ['terms', 'privacy'])->name('legal');
 
-Route::middleware('auth:web')->group(function () {
+// Opened by the app to sign the browser in (one use, 15 minutes). See WebLinkController.
+Route::get('auth/app-link/{token}', [\App\Http\Controllers\WebLinkController::class, 'consume'])->middleware('throttle:auth')->name('portal.app_link');
+
+Route::middleware(['auth:web', \App\Http\Middleware\ExpireAppLinkSession::class])->group(function () {
     Route::post('logout', [PortalController::class, 'logout'])->name('portal.logout');
     Route::get('/', [PortalController::class, 'home'])->name('portal.home');
     Route::get('checks', [PortalController::class, 'checks'])->name('portal.checks');

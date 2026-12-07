@@ -522,6 +522,30 @@ paths:
               schema: { type: object, properties: { data: { $ref: '#/components/schemas/Run' } } }
         '404': { $ref: '#/components/responses/Error' }
 
+  /web-login-link:
+    post:
+      summary: One-time link that opens the web portal signed in (e.g. to recharge)
+      description: Single use, valid 15 minutes. The browser session it starts also ends after 15 minutes.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page: { type: string, enum: ['/wallet', '/', '/checks', '/account'], default: '/wallet' }
+      responses:
+        '200':
+          description: Link
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      url: { type: string }
+                      expires_in_seconds: { type: integer }
   /wallet:
     get:
       tags: [Wallet]

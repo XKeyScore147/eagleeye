@@ -65,7 +65,7 @@ class NotificationService
             }
             $result = $channel === 'email'
                 ? $this->email->send($to, $render($template['subject']) ?? 'EagleEye', $render($template['body']))
-                : $this->sms->send($to, $render($template['body']));
+                : $this->sms->send($to, $render($template['body']), $vars);
             $this->record($user, $key, $channel, $to, $result['ok'] ? 'sent' : 'failed', $result['id'] ?? null, $result['error'] ?? null);
         }
     }
