@@ -6,10 +6,10 @@ import { Badge, Button, Card, Checkbox, Field, Input, Modal, Pagination, Select,
 import { formatDate } from '@/lib/format';
 import { Paginated } from '@/types';
 
-type Row = { id: number; name: string; email: string; mobile: string; status: string; status_label: string; available: string; created_at: string; email_verified: boolean; mobile_verified: boolean };
+type Row = { id: number; name: string; email: string; mobile: string; status: string; status_label: string; available: string; created_at: string; email_verified: boolean; mobile_verified: boolean; deleted_at: string | null };
 type Filters = { q?: string; status?: string; verified?: string };
 
-const STATUSES: [string, string][] = [['', 'All'], ['pending_approval', 'Waiting for approval'], ['more_info_required', 'More info'], ['incomplete', 'Incomplete'], ['approved', 'Approved'], ['suspended', 'Suspended'], ['rejected', 'Rejected']];
+const STATUSES: [string, string][] = [['', 'All'], ['pending_approval', 'Waiting for approval'], ['more_info_required', 'More info'], ['incomplete', 'Incomplete'], ['approved', 'Approved'], ['suspended', 'Suspended'], ['rejected', 'Rejected'], ['deleted', 'Deleted']];
 
 const Tick = ({ ok, label }: { ok: boolean; label: string }) => (
     <span className={ok ? 'text-ee-green' : 'text-ee-amber'} title={`${label} ${ok ? 'verified' : 'not verified'}`}>
@@ -21,7 +21,7 @@ export default function Index({ filters, users, counts, can_manage }: { filters:
     const [q, setQ] = useState(filters.q ?? '');
     const [adding, setAdding] = useState(false);
     const go = (p: Filters) => router.get('/admin/users', { ...filters, ...p }, { preserveState: true, replace: true });
-    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    const total = Object.entries(counts).filter(([k]) => k !== 'deleted').reduce((a, [, b]) => a + b, 0);
     const add = useForm({ name: '', email: '', mobile: '+91', password: '', approve: true, contacts_verified: true, note: '' });
     const exportUrl = `/admin/users/export?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]).toString()}`;
 
@@ -57,7 +57,7 @@ export default function Index({ filters, users, counts, can_manage }: { filters:
                         <tr key={u.id} className="hover:bg-ee-raised/40">
                             <Td><Link href={`/admin/users/${u.id}`} className="font-medium hover:text-ee-cyan">{u.name}</Link><span className="block text-xs text-ee-muted">#{u.id} · {u.email} <Tick ok={u.email_verified} label="Email" /></span></Td>
                             <Td mono>{u.mobile} <Tick ok={u.mobile_verified} label="Mobile" /></Td>
-                            <Td><Badge tone={statusTone(u.status)}>{u.status_label}</Badge></Td>
+                            <Td>{u.deleted_at ? <Badge tone="rose">Deleted</Badge> : <Badge tone={statusTone(u.status)}>{u.status_label}</Badge>}</Td>
                             <Td className="font-display">{u.available}</Td>
                             <Td>{formatDate(u.created_at, false)}</Td>
                         </tr>

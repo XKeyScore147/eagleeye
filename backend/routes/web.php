@@ -27,7 +27,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('approvals', [Admin\ApprovalController::class, 'index'])->name('approvals.index');
             Route::get('approvals/id-types', [Admin\ApprovalController::class, 'idTypes'])->name('approvals.id-types');
             Route::post('approvals/id-types/{idType?}', [Admin\ApprovalController::class, 'saveIdType'])->name('approvals.id-types.save');
-            Route::get('approvals/{user}', [Admin\ApprovalController::class, 'show'])->name('approvals.show');
+            Route::get('approvals/{user}', [Admin\ApprovalController::class, 'show'])->withTrashed()->name('approvals.show');
         });
         Route::post('approvals/{user}/decision', [Admin\ApprovalController::class, 'decide'])->middleware('admin.can:applications.review')->name('approvals.decide');
         Route::get('documents/{document}', [Admin\ApprovalController::class, 'document'])->middleware('admin.can:documents.view')->name('documents.show');
@@ -40,11 +40,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('users/{user}/sign-out', [Admin\UserManageController::class, 'signOut'])->name('users.sign-out');
             Route::post('users/{user}/status', [Admin\UserManageController::class, 'forceStatus'])->name('users.status');
             Route::delete('users/{user}', [Admin\UserManageController::class, 'destroy'])->name('users.destroy');
+            Route::post('users/{user}/restore', [Admin\UserManageController::class, 'restore'])->withTrashed()->name('users.restore');
         });
         Route::post('users/{user}/verify-contact', [Admin\UserManageController::class, 'verifyContact'])->middleware('admin.can:applications.review')->name('users.verify-contact');
         Route::middleware('admin.can:users.view')->group(function () {
             Route::get('users', [Admin\UserController::class, 'index'])->name('users.index');
-            Route::get('users/{user}', [Admin\UserController::class, 'show'])->name('users.show');
+            Route::get('users/{user}', [Admin\UserController::class, 'show'])->withTrashed()->name('users.show');
         });
         Route::put('users/{user}/checks/{check}', [Admin\UserController::class, 'saveCheckRule'])->middleware('admin.can:users.pricing')->name('users.check-rule');
         Route::post('api-builder/{check}/client-prices', [Admin\BuilderController::class, 'saveClientPrice'])->middleware('admin.can:users.pricing')->name('builder.client-prices');

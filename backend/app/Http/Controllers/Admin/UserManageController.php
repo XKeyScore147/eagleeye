@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\BillingReviewItem;
 use App\Models\User;
-use App\Models\UserIdDocument;
 use App\Models\UserSession;
 use App\Models\WalletReservation;
+use App\Services\Accounts\AccountClosure;
 use App\Services\Accounts\ApplicationService;
 use App\Services\Wallet\WalletService;
 use App\Support\Audit;
@@ -142,27 +141,24 @@ class UserManageController extends Controller
 
     public function destroy(Request $request, User $user)
     {
-        $request->validate(['confirm_email' => ['required', 'in:'.$user->email]], ['confirm_email.in' => 'Type the customer\'s email exactly to confirm.']);
+        $request->validate(['confirm_email' => ['required', 'in:'.$user->email], 'reason' => ['nullable', 'string', 'max:500']], ['confirm_email.in' => 'Type the customer\'s email exactly to confirm.']);
         if (WalletReservation::where('user_id', $user->id)->where('status', 'active')->exists()) {
             return back()->withErrors(['confirm_email' => 'This customer has checks running. Try again when they finish.']);
         }
-        $balance = $this->wallet->forUser($user)->fresh()->availablePaise();
-        DB::transaction(function () use ($user, $balance) {
-            if ($balance > 0) {
-                BillingReviewItem::create(['user_id' => $user->id, 'kind' => 'closed_account_balance', 'amount_paise' => $balance, 'description' => 'Account deleted by admin with remaining wallet balance; arrange a refund.', 'subject_type' => 'user', 'subject_id' => $user->id]);
-            }
-            UserIdDocument::where('user_id', $user->id)->update(['purge_after' => now()]);
-            $this->revokeAll($user);
-            // Financial and audit records stay; contact details are anonymised so they can sign up again.
-            $user->forceFill([
-                'name' => 'Deleted user', 'email' => 'deleted+'.$user->id.'@invalid.eagleeye', 'mobile' => '+000'.str_pad((string) $user->id, 9, '0', STR_PAD_LEFT),
-                'deletion_requested_at' => now(), 'password' => bin2hex(random_bytes(16)),
-            ])->save();
-            $user->delete();
-        });
-        Audit::record('user.deleted_by_admin', $user, ['balance_paise' => $balance]);
+        $this->revokeAll($user);
+        $balance = app(AccountClosure::class)->close($user, 'admin:'.$request->user('admin')->id, $request->input('reason'));
+        Audit::record('user.deleted_by_admin', $user, ['balance_paise' => $balance, 'reason' => $request->input('reason')]);
 
-        return redirect('/admin/users')->with('success', 'Customer deleted.'.($balance > 0 ? ' '.Money::format($balance).' balance was sent to billing review for a refund.' : ''));
+        return redirect('/admin/users')->with('success', 'Customer deleted. All their records are kept under Users → Deleted.'.($balance > 0 ? ' '.Money::format($balance).' balance was sent to billing review for a refund.' : ''));
+    }
+
+    public function restore(Request $request, User $user)
+    {
+        abort_unless($user->trashed(), 404);
+        app(AccountClosure::class)->restore($user);
+        Audit::record('user.restored', $user);
+
+        return redirect('/admin/users/'.$user->id)->with('success', 'Account restored. Set a password or ask them to use Forgot password to sign in.');
     }
 
     public function export(Request $request)

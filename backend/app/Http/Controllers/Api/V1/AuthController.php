@@ -3,18 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\BillingReviewItem;
 use App\Models\IdType;
 use App\Models\PolicyAcceptance;
 use App\Models\User;
-use App\Models\UserIdDocument;
 use App\Models\UserSession;
 use App\Models\WalletReservation;
+use App\Services\Accounts\AccountClosure;
 use App\Services\Accounts\ApplicationService;
 use App\Services\Accounts\OtpService;
 use App\Services\Wallet\WalletService;
 use App\Support\ApiError;
 use App\Support\Audit;
+use App\Support\GeneralSettings;
 use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,16 +40,16 @@ class AuthController extends Controller
                 'web_url' => url('/wallet'),
                 'mobile_checkout_enabled' => config('eagleeye.recharge.mobile_checkout_enabled'),
             ],
-            'registrations_open' => (bool) \App\Support\GeneralSettings::get('registrations_open'),
-            'notice' => \App\Support\GeneralSettings::get('customer_notice') ?: null,
-            'support' => ['email' => \App\Support\GeneralSettings::get('support_email') ?: null, 'phone' => \App\Support\GeneralSettings::get('support_phone') ?: null],
+            'registrations_open' => (bool) GeneralSettings::get('registrations_open'),
+            'notice' => GeneralSettings::get('customer_notice') ?: null,
+            'support' => ['email' => GeneralSettings::get('support_email') ?: null, 'phone' => GeneralSettings::get('support_phone') ?: null],
         ]);
     }
 
     public function register(Request $request)
     {
-        if (! \App\Support\GeneralSettings::get('registrations_open')) {
-            throw new \App\Support\ApiError('registrations_closed', (string) \App\Support\GeneralSettings::get('registrations_closed_message'), 403);
+        if (! GeneralSettings::get('registrations_open')) {
+            throw new ApiError('registrations_closed', (string) GeneralSettings::get('registrations_closed_message'), 403);
         }
         $request->merge(['mobile' => Phone::normalize($request->input('mobile')) ?? $request->input('mobile'), 'email' => mb_strtolower(trim((string) $request->input('email')))]);
         $data = $request->validate([
@@ -241,21 +241,7 @@ class AuthController extends Controller
             throw new ApiError('checks_in_progress', 'Wait for your running checks to finish before deleting your account.', 409);
         }
 
-        DB::transaction(function () use ($user) {
-            $balance = $this->wallet->forUser($user)->fresh()->availablePaise();
-            if ($balance > 0) {
-                BillingReviewItem::create(['user_id' => $user->id, 'kind' => 'closed_account_balance', 'amount_paise' => $balance, 'description' => 'Account deleted with remaining wallet balance; arrange a refund.', 'subject_type' => 'user', 'subject_id' => $user->id]);
-            }
-            UserIdDocument::where('user_id', $user->id)->update(['purge_after' => now()]);
-            $user->tokens()->delete();
-            UserSession::where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
-            // Financial and audit records are retained under their own rules; contact data is anonymised.
-            $user->forceFill([
-                'name' => 'Deleted user', 'email' => 'deleted+'.$user->id.'@invalid.eagleeye', 'mobile' => '+000'.str_pad((string) $user->id, 9, '0', STR_PAD_LEFT),
-                'deletion_requested_at' => now(), 'password' => bin2hex(random_bytes(16)),
-            ])->save();
-            $user->delete();
-        });
+        app(AccountClosure::class)->close($user, 'customer', $request->input('reason'));
         Audit::record('account.deleted', $user, [], $user);
 
         return response()->noContent();

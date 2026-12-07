@@ -71,11 +71,11 @@ class _AccountScreenState extends State<AccountScreen> {
         builder: (ctx, set) => AlertDialog(
           title: const Text('Delete account'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Your account is closed and you are signed out everywhere. Billing and audit records are kept as required by law. Unused wallet credit is handled under the refund policy.', style: TextStyle(color: Ee.muted, fontSize: 13)),
+            const Text('Your account is closed and you are signed out everywhere. Your profile, ID documents, checks and payment history are kept on record by EagleEye. Unused wallet credit is handled under the refund policy.', style: TextStyle(color: Ee.muted, fontSize: 13)),
             const SizedBox(height: 10),
             if (err != null) ...[Notice(message: err!), const SizedBox(height: 10)],
             TextField(controller: pw, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
-            CheckboxListTile(value: confirm, onChanged: (v) => set(() => confirm = v ?? false), contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, title: const Text('I understand this cannot be undone.', style: TextStyle(fontSize: 13))),
+            CheckboxListTile(value: confirm, onChanged: (v) => set(() => confirm = v ?? false), contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, title: const Text('I understand I will lose access to this account.', style: TextStyle(fontSize: 13))),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),

@@ -1,5 +1,5 @@
-import { Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, BadgeCheck, KeyRound, LogOut, Pencil, Plus, ShieldOff, Trash2, Undo2, UserCheck } from 'lucide-react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { ArchiveRestore, ArrowLeft, BadgeCheck, KeyRound, LogOut, Pencil, Plus, ShieldOff, Trash2, Undo2, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Mono, OutcomeBadge, Select, Table, Td, Textarea, cx, statusTone } from '@/Components/ui';
@@ -8,7 +8,8 @@ import { LedgerRow, Money, WalletSummary } from '@/types';
 
 type CheckRow = { id: number; slug: string; name: string; access_policy: string; live: boolean; default_price: Money; rule: { granted: boolean; price_override_paise: number | null; daily_limit: number | null } | null; effective_access: boolean; effective_price: Money };
 type Props = {
-    profile: { id: number; name: string; email: string; mobile: string; status: string; status_label: string; status_reason: string | null; created_at: string; email_verified: boolean; mobile_verified: boolean; email_verified_at: string | null; mobile_verified_at: string | null };
+    profile: { id: number; name: string; email: string; mobile: string; status: string; status_label: string; status_reason: string | null; created_at: string; email_verified: boolean; mobile_verified: boolean; email_verified_at: string | null; mobile_verified_at: string | null;
+        deleted: { at: string; by: string; reason: string | null; email: string | null; mobile: string | null } | null };
     wallet: WalletSummary;
     ledger: LedgerRow[];
     checks: CheckRow[];
@@ -24,7 +25,9 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
     const [modal, setModal] = useState<null | 'edit' | 'password' | 'delete' | 'reject'>(null);
     const edit = useForm({ name: profile.name, email: profile.email, mobile: profile.mobile, mark_verified: true });
     const pw = useForm({ password: '', sign_out: true });
-    const del = useForm({ confirm_email: '' });
+    const del = useForm({ confirm_email: '', reason: '' });
+    const pageErrors = usePage<{ errors: Record<string, string> }>().props.errors;
+    const gone = profile.deleted;
     const rej = useForm({ action: 'reject', reason: '' });
     const post = (url: string, data: Record<string, string | boolean> = {}, confirmText?: string) => {
         if (confirmText && !window.confirm(confirmText)) return;
@@ -56,14 +59,22 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
     return (
         <AdminLayout title={profile.name}>
             <Link href="/admin/users" className="mb-4 inline-flex items-center gap-1 text-sm text-ee-muted hover:text-ee-cyan"><ArrowLeft className="size-4" />Users</Link>
+            {gone && (
+                <div className="mb-6"><Alert tone="rose" title="This account is deleted">
+                    <p>Deleted {formatDate(gone.at)} by {gone.by}.{gone.reason && <> Reason: {gone.reason}</>}</p>
+                    <p className="mt-1">They can't sign in. All their details, ID documents, wallet history, checks and audit records below are kept. Their email and mobile are free, so they can open a new account.</p>
+                    {pageErrors.restore && <p className="mt-2 font-medium">{pageErrors.restore}</p>}
+                    {can.manage && <Button className="mt-3" variant="secondary" size="sm" onClick={() => confirm('Restore this account with its original email and mobile? They will need a new password to sign in.') && router.post(`/admin/users/${profile.id}/restore`, {}, { preserveScroll: true })}><ArchiveRestore className="size-4" />Restore account</Button>}
+                </Alert></div>
+            )}
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
                 <div className="space-y-6">
-                    <Card title="Profile" actions={<Badge tone={statusTone(profile.status)}>{profile.status_label}</Badge>}>
+                    <Card title="Profile" actions={gone ? <Badge tone="rose">Deleted</Badge> : <Badge tone={statusTone(profile.status)}>{profile.status_label}</Badge>}>
                         <dl className="grid gap-3 text-sm sm:grid-cols-2">
                             <div><dt className="text-ee-muted">User ID</dt><dd className="font-mono">#{profile.id}</dd></div>
                             <div><dt className="text-ee-muted">Joined</dt><dd>{formatDate(profile.created_at)}</dd></div>
-                            <div><dt className="text-ee-muted">Email</dt><dd>{profile.email} {profile.email_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="amber">Not verified</Badge>}{verifyBtn('email', profile.email_verified)}</dd></div>
-                            <div><dt className="text-ee-muted">Mobile</dt><dd>{profile.mobile} {profile.mobile_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="amber">Not verified</Badge>}{verifyBtn('mobile', profile.mobile_verified)}</dd></div>
+                            <div><dt className="text-ee-muted">Email</dt><dd>{gone?.email ?? profile.email} {profile.email_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="amber">Not verified</Badge>}{!gone && verifyBtn('email', profile.email_verified)}</dd></div>
+                            <div><dt className="text-ee-muted">Mobile</dt><dd>{gone?.mobile ?? profile.mobile} {profile.mobile_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="amber">Not verified</Badge>}{!gone && verifyBtn('mobile', profile.mobile_verified)}</dd></div>
                             {profile.status_reason && <div className="sm:col-span-2"><dt className="text-ee-muted">Status reason</dt><dd>{profile.status_reason}</dd></div>}
                         </dl>
                         {can.review && <div className="mt-4"><Link href={`/admin/approvals/${profile.id}`} className="text-sm text-ee-cyan hover:underline">Application, documents and status actions →</Link></div>}
@@ -136,7 +147,7 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
                     </Card>
                 </div>
                 <aside className="space-y-6">
-                    {can.manage && (
+                    {can.manage && !gone && (
                         <Card title="Account controls">
                             <div className="grid gap-2">
                                 <Button variant="secondary" onClick={() => { edit.setData({ name: profile.name, email: profile.email, mobile: profile.mobile, mark_verified: true }); edit.clearErrors(); setModal('edit'); }}><Pencil className="size-4" />Edit name, email, mobile</Button>
@@ -228,9 +239,10 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
             <Modal open={modal === 'reject'} onClose={() => setModal(null)} title="Reject customer" footer={<><Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button><Button variant="danger" loading={rej.processing} onClick={() => rej.post(`/admin/users/${profile.id}/status`, { preserveScroll: true, onSuccess: () => setModal(null) })}>Reject</Button></>}>
                 <Field label="Reason (sent to the customer)" htmlFor="rr" error={rej.errors.reason} required><Textarea id="rr" rows={3} value={rej.data.reason} onChange={(e) => rej.setData('reason', e.target.value)} /></Field>
             </Modal>
-            <Modal open={modal === 'delete'} onClose={() => setModal(null)} title="Delete customer" footer={<><Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button><Button variant="danger" disabled={del.data.confirm_email !== profile.email} loading={del.processing} onClick={() => del.delete(`/admin/users/${profile.id}`)}>Delete permanently</Button></>}>
+            <Modal open={modal === 'delete'} onClose={() => setModal(null)} title="Delete customer" footer={<><Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button><Button variant="danger" disabled={del.data.confirm_email !== profile.email} loading={del.processing} onClick={() => del.delete(`/admin/users/${profile.id}`)}>Delete account</Button></>}>
                 <div className="space-y-4 text-sm">
-                    <Alert tone="rose">Their name, email and mobile are erased and they are signed out everywhere. Payments, checks and audit records are kept. {wallet.available.paise > 0 && <>The remaining balance of <b>{wallet.available.formatted}</b> goes to billing review for a refund.</>} Consider <b>Suspend</b> instead if you may need them back.</Alert>
+                    <Alert tone="rose">They are signed out everywhere and can no longer sign in. <b>Nothing is erased:</b> their details, ID documents, wallet history, checks and audit records stay under Users → Deleted, and you can restore the account later. {wallet.available.paise > 0 && <>The remaining balance of <b>{wallet.available.formatted}</b> goes to billing review for a refund.</>}</Alert>
+                    <Field label="Reason (optional, staff only)" htmlFor="dr" error={(del.errors as Record<string, string>).reason}><Input id="dr" value={del.data.reason} onChange={(e) => del.setData('reason', e.target.value)} /></Field>
                     <Field label={<>Type <Mono>{profile.email}</Mono> to confirm</>} htmlFor="de" error={del.errors.confirm_email}><Input id="de" value={del.data.confirm_email} onChange={(e) => del.setData('confirm_email', e.target.value)} /></Field>
                 </div>
             </Modal>

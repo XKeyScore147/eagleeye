@@ -23,19 +23,21 @@ class UserController extends Controller
 
     public function index(Request $request)
     {
+        $deleted = $request->query('status') === 'deleted';
         $users = User::with('wallet')
-            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->when($deleted, fn ($q) => $q->onlyTrashed())
+            ->when(! $deleted && $request->query('status'), fn ($q, $s) => $q->where('status', $request->query('status')))
             ->when($request->query('verified') === 'unverified', fn ($q) => $q->where(fn ($w) => $w->whereNull('email_verified_at')->orWhereNull('mobile_verified_at')))
-            ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('email', 'like', "%$s%")->orWhere('mobile', 'like', "%$s%")->orWhere('id', $s)))
+            ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('email', 'like', "%$s%")->orWhere('mobile', 'like', "%$s%")->orWhere('deleted_email', 'like', "%$s%")->orWhere('deleted_mobile', 'like', "%$s%")->orWhere('id', $s)))
             ->latest('id')->paginate(25)->withQueryString();
 
         return Inertia::render('Admin/Users/Index', [
             'filters' => $request->only(['q', 'status', 'verified']),
-            'counts' => User::selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'counts' => User::selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->put('deleted', User::onlyTrashed()->count()),
             'can_manage' => $request->user('admin')->hasPermission('users.manage'),
             'users' => $users->through(fn ($u) => [
-                'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'mobile' => $u->mobile, 'status' => $u->status,
-                'status_label' => ApplicationService::statusLabel($u->status),
+                'id' => $u->id, 'name' => $u->name, 'email' => $u->deleted_email ?? $u->email, 'mobile' => $u->deleted_mobile ?? $u->mobile, 'status' => $u->status,
+                'status_label' => ApplicationService::statusLabel($u->status), 'deleted_at' => $u->deleted_at?->toIso8601String(),
                 'available' => Money::format($u->wallet?->availablePaise() ?? 0), 'created_at' => $u->created_at->toIso8601String(),
                 'email_verified' => (bool) $u->email_verified_at, 'mobile_verified' => (bool) $u->mobile_verified_at,
             ]),
@@ -55,6 +57,14 @@ class UserController extends Controller
                 'status_label' => ApplicationService::statusLabel($user->status), 'status_reason' => $user->status_reason,
                 'created_at' => $user->created_at->toIso8601String(), 'email_verified' => (bool) $user->email_verified_at, 'mobile_verified' => (bool) $user->mobile_verified_at,
                 'email_verified_at' => $user->email_verified_at?->toIso8601String(), 'mobile_verified_at' => $user->mobile_verified_at?->toIso8601String(),
+                'deleted' => $user->trashed() ? [
+                    'at' => $user->deleted_at->toIso8601String(), 'email' => $user->deleted_email, 'mobile' => $user->deleted_mobile, 'reason' => $user->deletion_reason,
+                    'by' => match (true) {
+                        $user->deleted_by === 'customer' => 'The customer (from the app)',
+                        str_starts_with((string) $user->deleted_by, 'admin:') => 'Staff: '.(\App\Models\Admin::find((int) substr($user->deleted_by, 6))?->name ?? 'admin'),
+                        default => 'Unknown',
+                    },
+                ] : null,
             ],
             'wallet' => $this->wallet->summary($user),
             'ledger' => WalletLedgerEntry::with('admin')->where('user_id', $user->id)->latest('id')->limit(50)->get()->map(fn ($e) => LedgerPresenter::forAdmin($e)),

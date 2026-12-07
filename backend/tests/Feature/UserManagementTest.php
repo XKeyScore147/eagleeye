@@ -81,7 +81,51 @@ class UserManagementTest extends TestCase
         $this->delete("/admin/users/{$user->id}", ['confirm_email' => 'wrong@example.test'])->assertSessionHasErrors('confirm_email');
         $this->delete("/admin/users/{$user->id}", ['confirm_email' => $user->email])->assertRedirect('/admin/users');
         $this->assertSoftDeleted('users', ['id' => $user->id]);
-        $this->assertSame('Deleted user', User::withTrashed()->find($user->id)->name);
+    }
+
+    public function test_deleted_account_keeps_all_data_and_can_be_restored(): void
+    {
+        $user = $this->approvedUser(5000);
+        $user->update(['name' => 'Asha Test', 'mobile' => '+919800000303']);
+        $email = $user->email;
+        $doc = \App\Models\UserIdDocument::create(['user_id' => $user->id, 'user_application_id' => app(\App\Services\Accounts\ApplicationService::class)->forUser($user)->id, 'original_name' => 'id.jpg', 'side' => 'front', 'disk' => 'local', 'path' => 'id-docs/test.jpg', 'mime' => 'image/jpeg', 'size_bytes' => 10, 'sha256' => str_repeat('a', 64)]);
+        $this->actingAsAdmin();
+        $this->delete("/admin/users/{$user->id}", ['confirm_email' => $email, 'reason' => 'Asked by phone'])->assertRedirect('/admin/users');
+
+        $gone = User::withTrashed()->find($user->id);
+        $this->assertTrue($gone->trashed());
+        $this->assertSame('Asha Test', $gone->name);
+        $this->assertSame($email, $gone->deleted_email);
+        $this->assertSame('+919800000303', $gone->deleted_mobile);
+        $this->assertSame('Asked by phone', $gone->deletion_reason);
+        $this->assertNull($doc->fresh()->purge_after);
+        $this->assertDatabaseHas('wallet_ledger_entries', ['user_id' => $user->id]);
+
+        // Listed under Deleted, searchable by the original email, and the profile still opens.
+        $this->get('/admin/users?status=deleted&q='.urlencode($email))->assertInertia(fn ($p) => $p->where('users.data.0.id', $user->id)->where('counts.deleted', 1));
+        $this->get("/admin/users/{$user->id}")->assertOk()->assertInertia(fn ($p) => $p->where('profile.deleted.email', $email)->where('profile.name', 'Asha Test'));
+
+        // The same email can sign up again, which blocks restore until it is freed.
+        $other = User::factory()->create(['email' => $email, 'mobile' => '+919800000404']);
+        $this->post("/admin/users/{$user->id}/restore")->assertSessionHasErrors('restore');
+        $other->forceDelete();
+        $this->post("/admin/users/{$user->id}/restore")->assertSessionHasNoErrors();
+        $back = $user->fresh();
+        $this->assertFalse($back->trashed());
+        $this->assertSame($email, $back->email);
+        $this->assertNull($back->deleted_email);
+    }
+
+    public function test_customer_self_delete_keeps_data(): void
+    {
+        $user = $this->approvedUser(0);
+        $user->update(['password' => 'Password123']);
+        $email = $user->email;
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/me/delete', ['password' => 'Password123', 'confirm' => true])->assertNoContent();
+        $gone = User::withTrashed()->find($user->id);
+        $this->assertSame($email, $gone->deleted_email);
+        $this->assertSame('customer', $gone->deleted_by);
+        $this->assertNotSame('Deleted user', $gone->name);
     }
 
     public function test_export_is_csv_and_safe(): void
