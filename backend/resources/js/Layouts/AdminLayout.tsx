@@ -60,7 +60,7 @@ export default function AdminLayout({ title, children, actions }: { title: strin
                 </div>
             )}
             <div className="min-w-0">
-                <header className="sticky top-0 z-30 flex h-14 box-content pt-[env(safe-area-inset-top)] items-center gap-3 border-b border-ee-border bg-ee-bg/90 px-4 backdrop-blur lg:px-6">
+                <header className="sticky top-0 z-30 flex h-14 box-content pt-[env(safe-area-inset-top)] items-center gap-3 border-b border-ee-border bg-ee-bg px-4 lg:px-6">
                     <button className="rounded p-1 text-ee-muted lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu">{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
                     <h1 className="truncate font-display text-lg font-semibold">{title}</h1>
                     <div className="ml-auto flex items-center gap-2">{actions}</div>

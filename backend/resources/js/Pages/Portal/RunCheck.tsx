@@ -118,7 +118,7 @@ export default function RunCheck({ check: initial, wallet }: { check: CheckDetai
                                 </div>
                             )}
                             {/* The action stays visible at the bottom of the viewport on small screens. */}
-                            <div className="sticky bottom-16 -mx-5 -mb-5 border-t border-ee-border bg-ee-surface/95 p-4 backdrop-blur md:static md:mx-0 md:mb-0 md:border-0 md:bg-transparent md:p-0">
+                            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] -mx-5 -mb-5 border-t border-ee-border bg-ee-surface p-4 md:static md:mx-0 md:mb-0 md:border-0 md:bg-transparent md:p-0">
                                 <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={insufficient}>{check.action_label}</Button>
                                 {insufficient && <p className="mt-2 text-sm text-ee-amber">Your available balance ({wallet.available.formatted}) is below the price. <Link href="/wallet" className="text-ee-cyan underline">Recharge</Link></p>}
                             </div>

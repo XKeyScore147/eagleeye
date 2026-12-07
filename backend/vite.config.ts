@@ -11,4 +11,17 @@ export default defineConfig({
     ],
     resolve: { alias: { '@': '/resources/js' } },
     server: { watch: { ignored: ['**/storage/framework/views/**'] } },
+    build: {
+        rollupOptions: {
+            output: {
+                // One long-cached vendor file (React, Inertia, icons) instead of a request per icon.
+                // and the shared layout/components in one file, so a page needs only its own small file on top.
+                manualChunks: (id) => {
+                    if (id.includes('node_modules')) return 'vendor';
+                    if (/resources\/js\/(lib\/|Components\/(ui|Brand|Flash|InstallPrompt|AuthShell|CheckIcon)\.|Layouts\/PortalLayout)/.test(id)) return 'shared';
+                    return undefined;
+                },
+            },
+        },
+    },
 });

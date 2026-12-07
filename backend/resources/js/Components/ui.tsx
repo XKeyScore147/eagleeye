@@ -62,7 +62,7 @@ export function Field({ label, error, hint, children, htmlFor, required }: { lab
     );
 }
 
-const inputBase = 'w-full rounded-ee border bg-ee-bg px-3 text-sm text-ee-text placeholder:text-ee-faint focus:border-ee-cyan focus:outline-none focus:ring-1 focus:ring-ee-cyan disabled:opacity-60';
+const inputBase = 'w-full rounded-ee border bg-ee-bg px-3 text-base sm:text-sm text-ee-text placeholder:text-ee-faint focus:border-ee-cyan focus:outline-none focus:ring-1 focus:ring-ee-cyan disabled:opacity-60';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(({ invalid, className, ...rest }, ref) => (
     <input ref={ref} aria-invalid={invalid || undefined} className={cx(inputBase, 'h-10', invalid ? 'border-ee-rose' : 'border-ee-border-strong', className)} {...rest} />
@@ -168,7 +168,9 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
         if (!open) return;
         const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        const overflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden'; // the page behind must not scroll
+        return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; };
     }, [open, onClose]);
     if (!open) return null;
     return (
@@ -180,8 +182,8 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
                         <X className="size-5" />
                     </button>
                 </div>
-                <div className="max-h-[70vh] overflow-y-auto p-5">{children}</div>
-                {footer && <div className="flex justify-end gap-2 border-t border-ee-border px-5 py-3">{footer}</div>}
+                <div className="max-h-[70dvh] overflow-y-auto overscroll-contain p-5">{children}</div>
+                {footer && <div className="flex justify-end gap-2 border-t border-ee-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3">{footer}</div>}
             </div>
         </div>
     );

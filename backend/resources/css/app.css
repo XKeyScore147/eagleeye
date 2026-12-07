@@ -35,7 +35,8 @@
 }
 
 @layer base {
-    html { color-scheme: dark; }
+    html { color-scheme: dark; background-color: var(--color-ee-bg); -webkit-text-size-adjust: 100%; }
+    a, button, [role='button'], label, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
     body { @apply bg-ee-bg text-ee-text font-sans; }
     ::selection { background: rgb(0 231 240 / 0.3); }
     :focus-visible { outline: 2px solid var(--color-ee-cyan); outline-offset: 2px; }

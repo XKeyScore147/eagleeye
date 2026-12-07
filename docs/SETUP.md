@@ -224,3 +224,13 @@ The customer portal is also the mobile app: customers open your site and install
 - Serve `sw.js` with `Cache-Control: no-cache` so updates reach phones promptly. After changing `sw.js`, bump `VERSION` inside it.
 - The service worker caches only public build files and icons. Pages and API responses (account data) are never cached on the device.
 - An installed app on iPhone keeps its own sign-in, separate from Safari: customers sign in once inside the app.
+
+### Testing on a phone from your Mac
+
+`php artisan serve` answers one request at a time, which feels slow on a phone. Start it with a few workers instead:
+
+```bash
+PHP_CLI_SERVER_WORKERS=4 php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Run `npm run build` (not `npm run dev`) when testing on a phone: the dev server sends hundreds of small unbundled files. On the real server, use Nginx or Apache with PHP-FPM; it serves the built files directly and much faster.
