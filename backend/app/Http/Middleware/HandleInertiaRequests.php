@@ -16,7 +16,7 @@ class HandleInertiaRequests extends Middleware
         $user = $request->is('admin', 'admin/*') ? null : $request->user('web');
 
         return array_merge(parent::share($request), [
-            'app' => ['name' => 'EagleEye', 'razorpay_mode' => config('services.razorpay.mode'), 'environment' => app()->environment()],
+            'app' => ['name' => 'EagleEye', 'razorpay_mode' => config('services.razorpay.mode'), 'environment' => app()->environment(), 'verification_environment' => $admin ? config('eagleeye.verification.environment') : null],
             'admin' => $admin ? [
                 'id' => $admin->id, 'name' => $admin->name, 'email' => $admin->email, 'role' => $admin->role,
                 'permissions' => $admin->permissions(),

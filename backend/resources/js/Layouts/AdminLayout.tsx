@@ -19,7 +19,8 @@ const items = [
 ];
 
 export default function AdminLayout({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
-    const { admin } = usePage<SharedProps>().props;
+    const { admin, app } = usePage<SharedProps>().props;
+    const vEnv = app.verification_environment;
     const url = usePage().url.split('?')[0];
     const [open, setOpen] = useState(false);
     const visible = items.filter((i) => admin?.permissions.includes(i.perm));
@@ -62,6 +63,13 @@ export default function AdminLayout({ title, children, actions }: { title: strin
                     <h1 className="truncate font-display text-lg font-semibold">{title}</h1>
                     <div className="ml-auto flex items-center gap-2">{actions}</div>
                 </header>
+                {vEnv && vEnv !== 'production' && (
+                    <div role="status" className={vEnv === 'mock' ? 'border-b border-ee-amber/40 bg-ee-amber/10 px-4 py-2 text-sm text-ee-amber lg:px-6' : 'border-b border-ee-cyan/30 bg-ee-cyan/5 px-4 py-2 text-sm text-ee-cyan lg:px-6'}>
+                        {vEnv === 'mock'
+                            ? <>Customer checks are in <b>mock mode</b>: no provider is called and every run gets a fake response. Set <code className="font-mono">VERIFICATION_ENVIRONMENT=test</code> (or <code className="font-mono">production</code>) in <code className="font-mono">backend/.env</code> to call real providers.</>
+                            : <>Customer checks call providers with each check's <b>Test credentials</b>. Switch <code className="font-mono">VERIFICATION_ENVIRONMENT</code> to <code className="font-mono">production</code> when you go live.</>}
+                    </div>
+                )}
                 <main className="p-4 lg:p-6">
                     <Flash />
                     {children}
