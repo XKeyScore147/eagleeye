@@ -47,7 +47,7 @@ class EngineTest extends TestCase
             'repeatables' => [['path' => 'd.items', 'label' => 'Items', 'columns' => [['path' => 'n', 'label' => 'N'], ['path' => 'amt', 'label' => 'Amount', 'format' => 'currency_rupees']]]],
         ];
         $m = (new ResultMapper)->map(['ref' => 'R-1', 'd' => ['name' => 'ANIL VERMA', 'pan' => 'ABCDE1234F', 'dob' => '1990-01-31', 'flag' => false, 'items' => [['n' => 'a', 'amt' => 12.5], ['n' => 'b']]]], $schema, 'verified');
-        $this->assertSame(['Anil Verma', 'AB••••••4F', '31 Jan 1990'], array_column($m['fields'], 'value'));
+        $this->assertSame(['Anil Verma', 'ABCDE1234F', '31 Jan 1990'], array_column($m['fields'], 'value'));
         $this->assertSame('R-1', $m['provider_reference']);
         $this->assertSame('₹12.50', $m['rows'][0]['items'][0][1]['value']);
         $this->assertSame('—', $m['rows'][0]['items'][1][1]['value']);

@@ -286,7 +286,7 @@ class VerificationService
             'price' => Money::toArray((int) $r->price_paise),
             'charged' => Money::toArray((int) $r->charged_paise),
             'failure' => $r->failure_code ? ['code' => $r->failure_code, 'message' => OutcomeEvaluator::failureMessage($r->failure_code)] : null,
-            'inputs' => $r->inputs_masked,
+            'inputs' => $this->presentInputs($r),
             'result' => $result && ! $expired ? ['fields' => $result->fields, 'rows' => $result->rows] : null,
             'result_expired' => (bool) $expired,
             'provider_reference' => $r->provider_reference,
@@ -294,5 +294,16 @@ class VerificationService
             'completed_at' => $r->completed_at?->toIso8601String(),
             'poll_after_ms' => $r->isFinal() ? null : 1500,
         ];
+    }
+
+    /** Inputs in full: from the encrypted copy while it is kept, else the stored history copy. */
+    private function presentInputs(VerificationRequest $r): array
+    {
+        $raw = $r->inputs_encrypted;
+        if (is_array($raw) && ! isset($raw['purged']) && $r->version) {
+            return (new FormSchema($r->version->form_schema ?? []))->mask($raw);
+        }
+
+        return $r->inputs_masked ?? [];
     }
 }

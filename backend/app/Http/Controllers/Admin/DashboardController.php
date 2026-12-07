@@ -44,7 +44,7 @@ class DashboardController extends Controller
             ],
             'daily' => $daily,
             'pending' => User::where('status', User::STATUS_PENDING)->with('application')->oldest('status_changed_at')->limit(6)->get()
-                ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->maskedEmail(), 'submitted_at' => $u->application?->submitted_at?->toIso8601String(), 'resubmission' => ($u->application?->submission_count ?? 0) > 1]),
+                ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'submitted_at' => $u->application?->submitted_at?->toIso8601String(), 'resubmission' => ($u->application?->submission_count ?? 0) > 1]),
             'failed_checks' => VerificationRequest::with(['check', 'user', 'attempts'])->where('outcome', 'failed')->latest('id')->limit(6)->get()
                 ->map(fn ($r) => ['reference' => $r->reference, 'check' => $r->check->name, 'user' => $r->user?->name, 'code' => $r->failure_code, 'http_status' => $r->attempts->last()?->http_status, 'at' => $r->created_at->toIso8601String()]),
             'payment_exceptions' => BillingReviewItem::with('user')->where('status', 'open')->latest('id')->limit(6)->get()

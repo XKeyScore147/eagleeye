@@ -3,7 +3,6 @@
 namespace App\Services\Verification;
 
 use App\Support\ApiError;
-use App\Support\Mask;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -98,6 +97,7 @@ class FormSchema
     }
 
     /** Inputs as shown in history and admin views. */
+    /** Inputs as label/value pairs for history, in full (masking was removed). */
     public function mask(array $inputs): array
     {
         $out = [];
@@ -109,7 +109,7 @@ class FormSchema
             $out[] = [
                 'key' => $f['key'],
                 'label' => $f['label'] ?? $f['key'],
-                'value' => is_bool($v) ? ($v ? 'Yes' : 'No') : Mask::apply((string) $v, $f['mask'] ?? 'first2last2'),
+                'value' => is_bool($v) ? ($v ? 'Yes' : 'No') : (string) $v,
             ];
         }
 

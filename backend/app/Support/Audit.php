@@ -20,7 +20,7 @@ final class Audit
             'subject_type' => $subject ? $subject->getMorphClass() : null,
             'subject_id' => $subject?->getKey(),
             'user_id' => $userId ?? ($subject instanceof User ? $subject->id : ($subject?->getAttribute('user_id'))),
-            'context' => Redactor::payload($context),
+            'context' => Redactor::secrets($context),
             'ip_address' => request()?->ip(),
         ]);
     }

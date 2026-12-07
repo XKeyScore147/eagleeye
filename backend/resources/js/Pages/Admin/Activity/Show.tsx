@@ -64,7 +64,7 @@ export default function Show({ run }: { run: AdminRun }) {
                             </dl>
                         </Card>
                     )}
-                    <Card title="Inputs (masked)">
+                    <Card title="Inputs">
                         <dl className="space-y-2 text-sm">{run.inputs.map((i) => <Row key={i.key} label={i.label}><Mono>{i.value}</Mono></Row>)}</dl>
                     </Card>
                 </aside>

@@ -5,7 +5,6 @@ namespace App\Services\Notifications;
 use App\Models\NotificationDelivery;
 use App\Models\NotificationTemplate;
 use App\Models\User;
-use App\Support\Mask;
 
 class NotificationService
 {
@@ -88,7 +87,7 @@ class NotificationService
             'user_id' => $user?->id,
             'template_key' => $key,
             'channel' => $channel,
-            'destination_masked' => $channel === 'email' ? Mask::email($to) : Mask::mobile($to),
+            'destination_masked' => $to,
             'driver' => $channel === 'email' ? $this->email->name() : $this->sms->name(),
             'status' => $status,
             'provider_message_id' => $id,

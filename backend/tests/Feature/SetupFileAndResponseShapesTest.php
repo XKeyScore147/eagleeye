@@ -62,7 +62,7 @@ class SetupFileAndResponseShapesTest extends TestCase
             $t = $this->postJson("/admin/api-builder/versions/{$draft->id}/test", ['sample_response' => ['status' => 200, 'body' => $body]])->assertOk();
             $this->assertSame($outcome, $t->json('evaluation.outcome'), json_encode($body));
         }
-        $this->assertSame('AB••••••4F', collect($t = $this->postJson("/admin/api-builder/versions/{$draft->id}/test", ['sample_response' => ['status' => 200, 'body' => $b]])->json('result_preview.fields'))->firstWhere('label', 'PAN')['value']);
+        $this->assertSame('ABCDE1234F', collect($t = $this->postJson("/admin/api-builder/versions/{$draft->id}/test", ['sample_response' => ['status' => 200, 'body' => $b]])->json('result_preview.fields'))->firstWhere('label', 'PAN')['value']);
     }
 
     public function test_a_bad_setup_file_changes_nothing_and_says_why(): void

@@ -28,7 +28,7 @@ class ApprovalController extends Controller
             'filters' => ['status' => $status, 'q' => $request->query('q')],
             'counts' => User::selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status'),
             'applications' => $users->through(fn ($u) => [
-                'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'mobile' => $u->maskedMobile(), 'status' => $u->status,
+                'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'mobile' => $u->mobile, 'status' => $u->status,
                 'status_label' => ApplicationService::statusLabel($u->status), 'id_type' => $u->application?->idType?->name,
                 'submitted_at' => $u->application?->submitted_at?->toIso8601String(), 'submission_count' => $u->application?->submission_count ?? 0,
             ]),
@@ -46,7 +46,7 @@ class ApprovalController extends Controller
                 'status' => $user->status, 'status_label' => ApplicationService::statusLabel($user->status), 'created_at' => $user->created_at->toIso8601String(),
             ],
             'application' => [
-                'id_type' => $app->idType?->name, 'id_number_masked' => $app->id_number_masked, 'intended_use' => $app->intended_use,
+                'id_type' => $app->idType?->name, 'id_number_masked' => $app->id_number_encrypted ?? $app->id_number_masked, 'intended_use' => $app->intended_use,
                 'submitted_at' => $app->submitted_at?->toIso8601String(), 'submission_count' => $app->submission_count,
                 'reviewer_message' => $app->reviewer_message, 'requested_fields' => $app->requested_fields ?? [],
             ],

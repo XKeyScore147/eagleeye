@@ -291,10 +291,11 @@ function KeyValueEditor({ value, onChange, readOnly, label }: { value: Record<st
     return (
         <div className="space-y-2">
             <p className="text-sm font-medium">{label}</p>
+            {rows.length > 0 && <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_2.25rem] gap-2 text-xs text-ee-muted"><span>Name</span><span>Value</span></div>}
             {rows.map(([k, v], i) => (
-                <div key={i} className="flex gap-2">
-                    <Input className="w-1/3 font-mono text-xs" value={k} onChange={(e) => set(i, e.target.value, v)} disabled={readOnly} aria-label={`${label} name`} />
-                    <Input className="flex-1 font-mono text-xs" value={typeof v === 'string' ? v : JSON.stringify(v)} onChange={(e) => set(i, k, e.target.value)} disabled={readOnly} aria-label={`${label} value`} />
+                <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_2.25rem] items-center gap-2">
+                    <Input className="font-mono text-xs" value={k} onChange={(e) => set(i, e.target.value, v)} disabled={readOnly} aria-label={`${label} name`} />
+                    <Input className="font-mono text-xs" value={typeof v === 'string' ? v : JSON.stringify(v)} onChange={(e) => set(i, k, e.target.value)} disabled={readOnly} aria-label={`${label} value`} />
                     {!readOnly && <Button variant="ghost" size="sm" aria-label="Remove" onClick={() => onChange(Object.fromEntries(rows.filter((_, j) => j !== i)))}><Trash2 className="size-4" /></Button>}
                 </div>
             ))}
@@ -321,7 +322,7 @@ function RequestStep({ draft, readOnly, credentials, update }: { draft: Version;
                     <Field label="Timeout (seconds)" htmlFor="to"><Input id="to" inputMode="numeric" value={rc.timeout_seconds ?? 15} disabled={readOnly} onChange={(e) => update((d) => { d.request_config.timeout_seconds = Number(e.target.value) || 15; })} /></Field>
                     <Field label="Mock fixture" htmlFor="mf" hint="Used when the environment is mock."><Select id="mf" value={rc.mock_fixture ?? 'generic'} disabled={readOnly} onChange={(e) => update((d) => { d.request_config.mock_fixture = e.target.value; })}>{['generic', 'pan', 'din', 'rc'].map((f) => <option key={f}>{f}</option>)}</Select></Field>
                 </div>
-                <div className="mt-5 grid gap-6 lg:grid-cols-2">
+                <div className="mt-5 space-y-6">
                     <KeyValueEditor label="Headers" value={rc.headers ?? {}} readOnly={readOnly} onChange={(v) => update((d) => { d.request_config.headers = v; })} />
                     <KeyValueEditor label="Query parameters" value={rc.query ?? {}} readOnly={readOnly} onChange={(v) => update((d) => { d.request_config.query = v; })} />
                 </div>
@@ -388,7 +389,7 @@ function FormStep({ draft, readOnly, types, masks, update }: { draft: Version; r
                                 <Field label="Label" htmlFor="fl"><Input id="fl" value={f.label} onChange={(e) => setF('label', e.target.value)} /></Field>
                                 <Field label="Key" htmlFor="fk" hint={<>Use as <Mono>{`{{input.${f.key}}}`}</Mono></>}><Input id="fk" className="font-mono" value={f.key} onChange={(e) => setF('key', slugKey(e.target.value))} /></Field>
                                 <Field label="Type" htmlFor="ft"><Select id="ft" value={f.type} onChange={(e) => setF('type', e.target.value)}>{types.map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</Select></Field>
-                                <Field label="Mask in history" htmlFor="fm" hint="How the value appears in activity."><Select id="fm" value={f.mask ?? 'none'} onChange={(e) => setF('mask', e.target.value)}>{masks.filter((m) => m !== 'email').map((m) => <option key={m}>{m}</option>)}</Select></Field>
+                                
                                 <Field label="Placeholder" htmlFor="fp"><Input id="fp" value={f.placeholder ?? ''} onChange={(e) => setF('placeholder', e.target.value)} /></Field>
                                 <Field label="Help text" htmlFor="fh"><Input id="fh" value={f.hint ?? ''} onChange={(e) => setF('hint', e.target.value)} /></Field>
                                 {f.type !== 'checkbox' && f.type !== 'dropdown' && f.type !== 'date' && <>
@@ -463,20 +464,19 @@ function ResponseStep({ draft, readOnly, paths, formats, masks, ops, update, onG
                             <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2 text-sm">
                                 <ChevronRight className="size-4 shrink-0 text-ee-muted transition-transform group-open:rotate-90" />
                                 <span className="min-w-0 flex-1 truncate">{f.section && <span className="text-ee-muted">{f.section} · </span>}<span className="font-medium">{f.label}</span> <Mono className="ml-1 text-ee-faint">{f.path}</Mono></span>
-                                <span className="shrink-0 text-xs text-ee-muted">{f.format}{f.mask !== 'none' ? ` · ${f.mask}` : ''}</span>
+                                <span className="shrink-0 text-xs text-ee-muted">{f.format}</span>
                                 <span className="flex shrink-0 gap-1" onClick={(e) => e.preventDefault()}>
                                     <Button variant="ghost" size="sm" aria-label="Move up" disabled={i === 0} onClick={() => update((d) => { const a = ensure(d).fields; [a[i - 1], a[i]] = [a[i], a[i - 1]]; })}><ArrowUp className="size-4" /></Button>
                                     <Button variant="ghost" size="sm" aria-label="Move down" disabled={i === schema.fields.length - 1} onClick={() => update((d) => { const a = ensure(d).fields; [a[i + 1], a[i]] = [a[i], a[i + 1]]; })}><ArrowDown className="size-4" /></Button>
                                     <Button variant="ghost" size="sm" aria-label="Remove" onClick={() => update((d) => { ensure(d).fields.splice(i, 1); })}><Trash2 className="size-4 text-ee-rose" /></Button>
                                 </span>
                             </summary>
-                            <div className="grid gap-3 border-t border-ee-border p-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_120px_120px]">
+                            <div className="grid gap-3 border-t border-ee-border p-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_140px]">
                                 <Field label="Response path" htmlFor={`rp${i}`}><PathInput id={`rp${i}`} value={f.path} paths={paths} onChange={(v) => update((d) => { ensure(d).fields[i].path = v; })} /></Field>
                                 <Field label="Label" htmlFor={`rl${i}`}><Input id={`rl${i}`} value={f.label} onChange={(e) => update((d) => { ensure(d).fields[i].label = e.target.value; })} /></Field>
                                 <Field label="Section" htmlFor={`rs${i}`}><Input id={`rs${i}`} value={f.section ?? ''} placeholder="None" onChange={(e) => update((d) => { ensure(d).fields[i].section = e.target.value || undefined; })} /></Field>
                                 <Field label="Format" htmlFor={`rf${i}`}><Select id={`rf${i}`} value={f.format} onChange={(e) => update((d) => { ensure(d).fields[i].format = e.target.value; })}>{formats.map((x) => <option key={x}>{x}</option>)}</Select></Field>
-                                <Field label="Mask" htmlFor={`rm${i}`}><Select id={`rm${i}`} value={f.mask} onChange={(e) => update((d) => { ensure(d).fields[i].mask = e.target.value; })}>{masks.map((x) => <option key={x}>{x}</option>)}</Select></Field>
-                                <div className="flex flex-wrap items-center gap-4 text-xs md:col-span-2 xl:col-span-5">
+                                <div className="flex flex-wrap items-center gap-4 text-xs md:col-span-2 xl:col-span-4">
                                     <span className="text-ee-muted">Show for:</span>
                                     {(['verified', 'no_match'] as const).map((o) => <Checkbox key={o} label={o === 'verified' ? 'Verified' : 'No Match'} checked={(f.outcomes ?? []).includes(o)} onChange={(v) => update((d) => { const fx = ensure(d).fields[i]; fx.outcomes = v ? [...(fx.outcomes ?? []), o] : (fx.outcomes ?? []).filter((x) => x !== o); })} />)}
                                     <Checkbox label="Copy button" checked={!!f.copyable} onChange={(v) => update((d) => { ensure(d).fields[i].copyable = v; })} />
@@ -683,7 +683,7 @@ function TestStep({ draft, update, readOnly, defaultEnv, beforeRun, onPaths, onR
                     {res.evaluation?.diagnostic != null && (draft.outcome_rules ?? []).length > 0 && !(fixRules.length > 0 && !readOnly) && <p className="mb-4 text-sm text-ee-muted">{res.evaluation.failure_code && <Mono>{res.evaluation.failure_code}</Mono>} {diagnosticText(res.evaluation.diagnostic)}.{res.evaluation.failure_code === 'unrecognized_response' && ' None of your outcome rules matched this response. Adjust them in Outcome rules.'}{res.evaluation.matched_rule != null && ` (rule #${res.evaluation.matched_rule + 1})`}</p>}
                     {res.result_preview && (res.result_preview.fields.length > 0 || res.result_preview.rows.length > 0) && <div className="mb-4"><ResultFields fields={res.result_preview.fields} rows={res.result_preview.rows} /></div>}
                     <div className="space-y-2">
-                        <JsonBlock title={<>Request sent <span className="text-ee-faint">(secrets masked)</span></>} value={res.request_preview} />
+                        <JsonBlock title={<>Request sent <span className="text-ee-faint">(keys hidden)</span></>} value={res.request_preview} />
                         {res.response && <JsonBlock title={<>Response body <span className="text-ee-faint">(keys hidden)</span></>} value={res.response.body} defaultOpen={JSON.stringify(res.response.body ?? '').length < 6000} />}
                     </div>
                 </Card>

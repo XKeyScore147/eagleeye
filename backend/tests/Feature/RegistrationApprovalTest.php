@@ -37,7 +37,7 @@ class RegistrationApprovalTest extends TestCase
         $this->withHeaders($auth)->postJson('/api/v1/me/application/submit')->assertStatus(422)->assertJsonPath('error.code', 'application_incomplete');
 
         $this->withHeaders($auth)->patchJson('/api/v1/me/application', ['id_type' => 'pan', 'id_number' => 'abcde 1234f', 'intended_use' => 'Screening tenants for two flats I rent out.'])
-            ->assertOk()->assertJsonPath('details.id_number_masked', '••••••234F');
+            ->assertOk()->assertJsonPath('details.id_number_masked', 'ABCDE1234F');
         $this->withHeaders($auth)->post('/api/v1/me/application/documents', ['document' => UploadedFile::fake()->image('pan.jpg', 800, 500), 'side' => 'front'], ['Accept' => 'application/json'])->assertCreated();
 
         // Email OTP verifies only email.

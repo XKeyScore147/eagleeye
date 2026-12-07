@@ -12,7 +12,6 @@ use App\Models\UserIdDocument;
 use App\Services\Notifications\NotificationService;
 use App\Support\ApiError;
 use App\Support\Audit;
-use App\Support\Mask;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -65,7 +64,7 @@ class ApplicationService
                 throw new ApiError('validation_failed', 'Check the highlighted fields.', 422, ['fields' => ['id_number' => [$type->number_hint ?: 'Enter a valid ID number.']]]);
             }
             $changes['id_number_encrypted'] = $number ?: null;
-            $changes['id_number_masked'] = $number ? Mask::apply($number, 'last4') : null;
+            $changes['id_number_masked'] = $number ?: null; // shown in full; column name kept
         }
         if (array_key_exists('intended_use', $data)) {
             $use = trim((string) $data['intended_use']);
@@ -251,7 +250,7 @@ class ApplicationService
             'editable' => $this->editable($user),
             'details' => [
                 'id_type' => $app->idType ? ['code' => $app->idType->code, 'name' => $app->idType->name] : null,
-                'id_number_masked' => $app->id_number_masked,
+                'id_number_masked' => $app->id_number_encrypted ?? $app->id_number_masked,
                 'intended_use' => $app->intended_use,
                 'documents' => $app->documents->map(fn ($d) => ['id' => $d->id, 'side' => $d->side, 'name' => $d->original_name, 'size_bytes' => $d->size_bytes, 'uploaded_at' => $d->created_at?->toIso8601String()])->values(),
             ],

@@ -401,7 +401,7 @@ class _IdStepState extends State<_IdStep> {
     final t = types.where((x) => x.code == _type).firstOrNull;
     final requested = widget.app.requestedFields;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Choose the government ID you will upload. The number is stored encrypted and shown masked.', style: TextStyle(color: Ee.muted)),
+      const Text('Choose the government ID you will upload. The number is stored encrypted.', style: TextStyle(color: Ee.muted)),
       const SizedBox(height: 16),
       if (_error != null) ...[Notice(message: _error!), const SizedBox(height: 12)],
       DropdownButtonFormField<String>(

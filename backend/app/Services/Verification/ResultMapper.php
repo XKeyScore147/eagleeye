@@ -3,7 +3,6 @@
 namespace App\Services\Verification;
 
 use App\Support\JsonPath;
-use App\Support\Mask;
 use App\Support\Money;
 use Carbon\Carbon;
 
@@ -85,9 +84,8 @@ class ResultMapper
 
     private function present(mixed $raw, array $f): string
     {
-        $v = $this->format($raw, $f['format'] ?? 'text');
-
-        return (string) Mask::apply($v, $f['mask'] ?? 'none');
+        // Values are shown in full: masking was removed. An old "mask" setting on a field is ignored.
+        return $this->format($raw, $f['format'] ?? 'text');
     }
 
     private function format(mixed $raw, string $format): string
