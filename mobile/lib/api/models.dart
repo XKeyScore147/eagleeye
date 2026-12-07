@@ -177,7 +177,7 @@ class CheckDetail extends CheckSummary {
   String get consentText => (consent?['text'] ?? '').toString();
   bool get purposeRequired => j['purpose_required'] == true;
   String get actionLabel =>
-      (j['action_label'] ?? 'Verify for ${price.formatted}').toString();
+      (j['action_label'] ?? 'Run check for ${price.formatted}').toString();
 }
 
 class ResultField {

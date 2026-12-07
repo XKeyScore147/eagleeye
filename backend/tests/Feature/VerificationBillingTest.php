@@ -18,7 +18,7 @@ class VerificationBillingTest extends TestCase
         $res = $this->runCheck($user, 'pan-verification', ['pan' => 'abcde1234f'])->assertCreated();
 
         $res->assertJsonPath('data.outcome', 'verified')
-            ->assertJsonPath('data.outcome_label', 'Verified')
+            ->assertJsonPath('data.outcome_label', 'Found')
             ->assertJsonPath('data.charged.paise', 1000)
             ->assertJsonPath('data.result.fields.0.label', 'Name on PAN');
         $this->assertSame(['posted' => 49000, 'reserved' => 0, 'available' => 49000], $this->balances($user));
@@ -30,7 +30,7 @@ class VerificationBillingTest extends TestCase
     {
         $user = $this->approvedUser(50000);
         $this->runCheck($user, 'pan-verification', ['pan' => 'NOMAT1234N'])->assertCreated()
-            ->assertJsonPath('data.outcome', 'no_match')->assertJsonPath('data.outcome_label', 'No Match')->assertJsonPath('data.charged.paise', 1000);
+            ->assertJsonPath('data.outcome', 'no_match')->assertJsonPath('data.outcome_label', 'Not found')->assertJsonPath('data.charged.paise', 1000);
         $this->assertSame(49000, $this->balances($user)['available']);
     }
 

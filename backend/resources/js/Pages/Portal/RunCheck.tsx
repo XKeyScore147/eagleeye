@@ -135,14 +135,14 @@ export default function RunCheck({ check: initial, wallet }: { check: CheckDetai
                         <p className="font-medium text-ee-text">How billing works</p>
                         <ul className="mt-2 list-disc space-y-1 pl-4">
                             <li>{check.price.formatted} is reserved when you start.</li>
-                            <li>You are charged once for a completed result: Verified or No Match.</li>
+                            <li>You are charged once for a completed result: Found or Not found.</li>
                             <li>If the check fails, the reservation is released.</li>
                         </ul>
                     </div>
                 </aside>
             </div>
             <Modal open={!!priceChange} onClose={() => setPriceChange(null)} title="Price updated"
-                footer={<><Button variant="ghost" onClick={() => setPriceChange(null)}>Cancel</Button><Button onClick={() => { const p = priceChange!; setCheck({ ...check, price: p, action_label: `Verify for ${p.formatted}` }); setPriceChange(null); submit(p.paise); }}>Verify for {priceChange?.formatted}</Button></>}>
+                footer={<><Button variant="ghost" onClick={() => setPriceChange(null)}>Cancel</Button><Button onClick={() => { const p = priceChange!; setCheck({ ...check, price: p, action_label: `Run check for ${p.formatted}` }); setPriceChange(null); submit(p.paise); }}>Run check for {priceChange?.formatted}</Button></>}>
                 <p className="text-sm text-ee-muted">The price of {check.name} changed to <span className="font-semibold text-ee-text">{priceChange?.formatted}</span> since you opened this page. Confirm to continue.</p>
             </Modal>
         </PortalLayout>

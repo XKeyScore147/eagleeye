@@ -197,11 +197,11 @@ class _RunCheckScreenState extends State<RunCheckScreen> {
           builder: (ctx) => AlertDialog(
             title: const Text('Price updated'),
             content: Text('The price of ${c.name} is now ${p.formatted}. Continue at the new price?'),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Verify for ${p.formatted}'))],
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Run check for ${p.formatted}'))],
           ),
         );
         if (ok == true) {
-          setState(() => _check = CheckDetail({...c.j, 'price': e.details['price'], 'action_label': 'Verify for ${p.formatted}'}));
+          setState(() => _check = CheckDetail({...c.j, 'price': e.details['price'], 'action_label': 'Run check for ${p.formatted}'}));
           return _submit(confirmedPrice: p.paise);
         }
         await _load();
@@ -271,7 +271,7 @@ class _RunCheckScreenState extends State<RunCheckScreen> {
                     const SizedBox(height: 12),
                     BusyButton(label: c.actionLabel, busy: _submitting, onPressed: _submit, icon: Icons.radar),
                     const SizedBox(height: 10),
-                    const Text('Charged once for Verified or No Match. If the check fails, the reserved amount is released.', style: TextStyle(color: Ee.muted, fontSize: 12), textAlign: TextAlign.center),
+                    const Text('Charged once for Found or Not found. If the check fails, the reserved amount is released.', style: TextStyle(color: Ee.muted, fontSize: 12), textAlign: TextAlign.center),
                   ]),
       ),
     );

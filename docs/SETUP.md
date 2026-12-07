@@ -86,8 +86,8 @@ With `VERIFICATION_ENVIRONMENT=mock`, the input value picks the outcome:
 
 | Input contains | Example (PAN / DIN / RC) | Provider response | Outcome | Charged |
 | --- | --- | --- | --- | --- |
-| anything else | `ABCDE1234F` / `01234567` / `MH12AB1234` | HTTP 200, `status: success`, `result: FOUND` | **Verified** | yes |
-| `NOMAT` or `00000000` | `NOMAT1234F` / `00000000` / `NOMAT1234` | HTTP 200, `result: NOT_FOUND` | **No Match** | yes |
+| anything else | `ABCDE1234F` / `01234567` / `MH12AB1234` | HTTP 200, `status: success`, `result: FOUND` | **Found** | yes |
+| `NOMAT` or `00000000` | `NOMAT1234F` / `00000000` / `NOMAT1234` | HTTP 200, `result: NOT_FOUND` | **Not found** | yes |
 | `ERROR` or `99999200` | `ERROR1234F` / `99999200` | HTTP 200, `status: error` | Failed (`provider_error`) | no |
 | `FAILS` or `99999500` | `FAILS1234F` / `99999500` | HTTP 500 | Failed (`http_500`) | no |
 | `TIMEO` or `99999408` | `TIMEO1234F` / `99999408` | no response (timeout) | Failed (`timeout`) | no |
@@ -192,7 +192,7 @@ A payment credits the wallet exactly once, from whichever arrives first: the che
 ### 5. Providers
 
 1. Admin → **Credentials**: add the provider's test credential and its exact approved hostnames.
-2. Admin → **API Builder**: create a check and paste the provider's cURL (the customer form is built from it). Run a **Test call**, then in **Choose what to show** tick the values customers see, turn lists into tables, and set Verified / No Match rules from the response. Publish.
+2. Admin → **API Builder**: create a check and paste the provider's cURL (the customer form is built from it). Run a **Test call**, then in **Choose what to show** tick the values customers see, turn lists into tables, and set Found / Not found rules from the response. Publish.
    Large responses such as credit bureau reports are supported up to `PROVIDER_MAX_RESPONSE_BYTES` (5 MB) and `PROVIDER_MAX_TIMEOUT_SECONDS` (60 s).
 3. Set `VERIFICATION_ENVIRONMENT=test`, or `production` with production credentials on live.
 
@@ -204,7 +204,7 @@ Outbound calls go only to HTTPS hosts listed on the credential (plus the optiona
 - Sign in to `/admin` as the super admin and complete MFA enrolment.
 - Approve a fresh signup from **Approvals**.
 - Make a ₹100 recharge with a Razorpay test card. The wallet is credited once, and the webhook appears as processed under **Payments → Webhook events**.
-- Run each check once with a Verified input and once with a failure input. Confirm that only the completed one is charged.
+- Run each check once with a Found input and once with a failure input. Confirm that only the completed one is charged.
 
 ## Before going live
 

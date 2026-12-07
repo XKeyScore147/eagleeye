@@ -32,8 +32,8 @@ function VolumeChart({ daily }: { daily: Props['daily'] }) {
                 })}
             </div>
             <div className="mt-3 flex gap-4 text-xs text-ee-muted">
-                <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ee-cyan" />Verified</span>
-                <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ee-muted/60" />No Match</span>
+                <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ee-cyan" />Found</span>
+                <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ee-muted/60" />Not found</span>
                 <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ee-rose" />Failed</span>
             </div>
         </div>

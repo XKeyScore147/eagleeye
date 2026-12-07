@@ -142,7 +142,7 @@ class RegistrationApprovalTest extends TestCase
         $this->runCheck($user, 'din-verification', ['din' => '01234567'])->assertStatus(404)->assertJsonPath('error.code', 'check_unavailable');
 
         \App\Models\UserCheckRule::create(['user_id' => $user->id, 'verification_check_id' => $din->id, 'granted' => true, 'price_override_paise' => 700]);
-        $this->getJson('/api/v1/checks/din-verification')->assertOk()->assertJsonPath('data.price.paise', 700)->assertJsonPath('data.action_label', 'Verify for ₹7.00');
+        $this->getJson('/api/v1/checks/din-verification')->assertOk()->assertJsonPath('data.price.paise', 700)->assertJsonPath('data.action_label', 'Run check for ₹7.00');
     }
 
     public function test_suspended_users_keep_history_but_cannot_run_or_recharge(): void

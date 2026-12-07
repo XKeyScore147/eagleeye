@@ -448,7 +448,7 @@ class BuilderService
     {
         $response = new ProviderResponse($status, is_string($body) ? $body : json_encode($body));
         if ($outcomeRules === []) {
-            // No rules yet: preview the chosen fields as a Verified result so the layout can be built first.
+            // No rules yet: preview the chosen fields as a Found result so the layout can be built first.
             return $this->mapper->map($response->json(), $responseSchema, 'verified') + ['outcome' => 'verified', 'failure_code' => null, 'rules_missing' => true];
         }
         $evaluation = $this->evaluator->evaluate($response, $outcomeRules);
@@ -496,7 +496,7 @@ class BuilderService
         }
         $outcomes = array_column($v->outcome_rules ?? [], 'outcome');
         if (! in_array('verified', $outcomes, true)) {
-            $errors[] = 'Add an outcome rule that identifies a Verified response.';
+            $errors[] = 'Add an outcome rule that identifies a Found response.';
         }
         foreach ($v->outcome_rules ?? [] as $i => $rule) {
             if (empty($rule['conditions'])) {

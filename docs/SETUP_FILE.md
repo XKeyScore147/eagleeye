@@ -27,10 +27,12 @@ or choose the file. **Download this setup** in the same dialog exports the curre
 | Key | What it is |
 | --- | --- |
 | `price_rupees` | The price customers pay for one completed check, e.g. `5` or `12.50`. |
+| `cost_rupees` | What the provider charges you per call. Used only for Profit & Loss; customers never see it. |
+| `cost_basis` | When the provider bills you: `every_call` (default), `completed` (Found or Not found) or `found`. |
 | `request_config` | `method` (GET/POST/PUT/PATCH), `url` (https), `headers`, `query`, `body_type` (json/form/none), `body`, `timeout_seconds`. |
 | `form_schema` | `{ "fields": [ … ] }`: what the customer types (`key`, `label`, `type`, `required`, `pattern`, `max_length`, `transform`, `mask`, `maps_to`…). |
 | `response_schema` | What the customer sees: `fields`, optional `repeatables` (tables) and `reference_path`. |
-| `outcome_rules` | How a response becomes Verified, No Match or Failed. |
+| `outcome_rules` | How a response becomes Found, Not found or Failed. |
 | `consent` | `{ "required": true, "version": "1", "text": "…" }` |
 
 ### `response_schema.fields`
@@ -43,7 +45,6 @@ or choose the file. **Download this setup** in the same dialog exports the curre
 Only `path` is required.
 - `format`: text, uppercase, title, date, datetime, boolean, number, currency_rupees,
   currency_paise or list.
-- `mask` (optional, default none): last4, first2last2, full or email.
 
 If the value is missing or empty in a response, the field is left out of that result.
 
@@ -74,7 +75,7 @@ rule is **Failed and never charged**.
 ]
 ```
 
-- `outcome`: verified, no_match or failed. Verified and No Match are charged.
+- `outcome`: `verified` (shown as Found), `no_match` (shown as Not found) or `failed`. Found and Not found are charged.
 - `match`: `all` (the default) or `any`.
 - `op`: equals, not_equals, in, not_in (with a list or "a, b"), exists, missing, truthy,
   falsy, contains or matches (a regular expression).
@@ -89,7 +90,7 @@ Providers often answer in more than one shape. EagleEye handles these cases:
   `"$.data.pan_number | $.result.pan | $.pan"`. This works in fields, columns, rules and
   `reference_path`.
 - **Different shapes for different outcomes.** Write one rule per shape, for example a
-  Verified rule for the success shape and a No Match rule for the "not found" shape. Fields
+  Found rule for the success shape and a Not found rule for the "not found" shape. Fields
   that are missing in a response are simply not shown.
 - **XML responses** are read as if they were JSON, so
   `<response><data><name>…` is `$.data.name`. Attributes are under `@attributes`.

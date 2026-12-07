@@ -62,7 +62,7 @@ class ProfitAndClientPricingTest extends TestCase
         $this->get('/admin/profit')->assertOk()->assertInertia(fn ($p) => $p
             ->where('total.runs', 3)->where('total.revenue.paise', 2000)->where('total.cost.paise', 500)
             ->where('total.profit.paise', 1500)->where('total.margin', 75)
-            ->where('by_check.0.name', 'PAN Verification')->where('by_check.0.failed', 1)
+            ->where('by_check.0.name', 'PAN Lookup')->where('by_check.0.failed', 1)
             ->has('by_client', 2)->has('by_day', 1));
 
         $this->actingAsAdmin(Admin::ROLE_REVIEWER);

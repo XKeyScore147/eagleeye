@@ -4,8 +4,8 @@ import { CheckCircle2, CircleSlash, Clock, XCircle } from 'lucide-react';
 import { CopyButton, Mono, cx } from './ui';
 
 const OUTCOME = {
-    verified: { label: 'Verified', Icon: CheckCircle2, ring: 'border-ee-green/50 bg-ee-green/10', text: 'text-ee-green' },
-    no_match: { label: 'No Match', Icon: CircleSlash, ring: 'border-ee-border-strong bg-ee-raised', text: 'text-ee-text' },
+    verified: { label: 'Found', Icon: CheckCircle2, ring: 'border-ee-green/50 bg-ee-green/10', text: 'text-ee-green' },
+    no_match: { label: 'Not found', Icon: CircleSlash, ring: 'border-ee-border-strong bg-ee-raised', text: 'text-ee-text' },
     failed: { label: 'Failed', Icon: XCircle, ring: 'border-ee-rose/50 bg-ee-rose/10', text: 'text-ee-rose' },
     pending: { label: 'In progress', Icon: Clock, ring: 'border-ee-amber/50 bg-ee-amber/10', text: 'text-ee-amber' },
 } as const;

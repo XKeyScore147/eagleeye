@@ -87,7 +87,7 @@ class CheckController extends Controller
     public function showRun(Request $request, string $reference)
     {
         $run = VerificationRequest::where('user_id', $request->user()->id)->where('reference', $reference)->first()
-            ?? throw new ApiError('not_found', 'Verification not found.', 404);
+            ?? throw new ApiError('not_found', 'Check not found.', 404);
 
         return response()->json(['data' => $this->verifications->present($run, deliver: true)]);
     }

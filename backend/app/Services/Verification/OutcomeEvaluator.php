@@ -7,7 +7,7 @@ use App\Support\JsonPath;
 use App\Support\Redactor;
 
 /**
- * Decides Verified / No Match / Failed. Only an HTTP 200 whose body matches a configured
+ * Decides Found / Not found / Failed. Only an HTTP 200 whose body matches a configured
  * verified or no_match rule is chargeable. Everything else — provider errors, malformed or
  * unrecognised payloads, non-200 statuses, timeouts — is Failed.
  *

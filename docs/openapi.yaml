@@ -13,7 +13,7 @@ info:
     Validation errors return `code: validation_failed` with `details.fields` (field → list of messages).
 
     **Billing.** Starting a check reserves its price. The reservation becomes one charge only when the
-    provider returns HTTP 200 with a valid completed result (**Verified** or **No Match**). It is released for a
+    provider returns HTTP 200 with a valid completed result (**Found** or **Not found**; outcome codes `verified` and `no_match`). It is released for a
     200 with a provider error, a malformed or unrecognised 200, any non-200 response, or a timeout. Ambiguous
     provider calls are never retried automatically.
 
@@ -892,6 +892,9 @@ components:
                   columns: { type: array, items: { type: string } }
                   items: { type: array, items: { type: array, items: { $ref: '#/components/schemas/ResultField' } } }
         result_expired: { type: boolean, description: Details removed under the retention policy }
+        result_viewed: { type: boolean, description: "The result was already shown to the client once (in the run response, the first poll after completion, or the first time the run was opened). It is not shown again; `result` is null." }
+        result_available: { type: boolean, description: The result has not been shown yet. Fetching this run by reference shows it, once. Lists never include results. }
+        result_viewed_at: { type: [string, 'null'], format: date-time }
         provider_reference: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }
         completed_at: { type: [string, 'null'], format: date-time }

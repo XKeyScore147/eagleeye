@@ -88,7 +88,7 @@ class CheckCatalogSeeder extends Seeder
 
         return [
             [
-                'slug' => 'pan-verification', 'name' => 'PAN Verification', 'category' => 'identity', 'icon' => 'credit_card', 'price' => 1000,
+                'slug' => 'pan-verification', 'name' => 'PAN Lookup', 'category' => 'identity', 'icon' => 'credit_card', 'price' => 1000,
                 'description' => 'Confirm a PAN is valid and see the name registered with the Income Tax Department.',
                 'request' => ['method' => 'POST', 'url' => $base.'/pan/verify', 'query' => [], 'headers' => $headers, 'body_type' => 'json', 'body' => ['pan' => '{{input.pan}}', 'consent' => 'Y', 'reference_id' => '{{meta.reference}}'], 'timeout_seconds' => 15, 'allow_redirects' => false, 'mock_fixture' => 'pan'],
                 'fields' => [['key' => 'pan', 'label' => 'PAN', 'type' => 'text', 'required' => true, 'placeholder' => 'ABCDE1234F', 'hint' => '10 characters: 5 letters, 4 digits, 1 letter', 'pattern' => '^[A-Z]{5}[0-9]{4}[A-Z]$', 'pattern_message' => 'Enter a valid 10-character PAN, for example ABCDE1234F.', 'max_length' => 10, 'transform' => 'uppercase', 'mask' => 'first2last2']],
@@ -104,10 +104,10 @@ class CheckCatalogSeeder extends Seeder
                     ],
                     'repeatables' => [],
                 ],
-                'consent' => ['required' => true, 'version' => '1', 'text' => 'I confirm that I have the PAN holder\'s consent to verify these details for the purpose stated.', 'purpose_required' => false],
+                'consent' => ['required' => true, 'version' => '1', 'text' => 'I confirm that I have the PAN holder\'s consent to look up these details for the purpose stated.', 'purpose_required' => false],
             ],
             [
-                'slug' => 'din-verification', 'name' => 'DIN Verification', 'category' => 'business', 'icon' => 'domain', 'price' => 1500,
+                'slug' => 'din-verification', 'name' => 'DIN Lookup', 'category' => 'business', 'icon' => 'domain', 'price' => 1500,
                 'description' => 'Check a Director Identification Number and list the companies the director is linked to.',
                 'request' => ['method' => 'POST', 'url' => $base.'/din/lookup', 'query' => [], 'headers' => $headers, 'body_type' => 'json', 'body' => ['din' => '{{input.din}}'], 'timeout_seconds' => 15, 'allow_redirects' => false, 'mock_fixture' => 'din'],
                 'fields' => [['key' => 'din', 'label' => 'DIN', 'type' => 'number_text', 'required' => true, 'placeholder' => '01234567', 'hint' => '8-digit Director Identification Number', 'pattern' => '^[0-9]{8}$', 'pattern_message' => 'A DIN has exactly 8 digits.', 'max_length' => 8, 'mask' => 'none']],
@@ -132,7 +132,7 @@ class CheckCatalogSeeder extends Seeder
                 'consent' => ['required' => false, 'version' => '1', 'text' => '', 'purpose_required' => false],
             ],
             [
-                'slug' => 'rc-verification', 'name' => 'RC Verification', 'category' => 'vehicle', 'icon' => 'directions_car', 'price' => 1200,
+                'slug' => 'rc-verification', 'name' => 'RC Lookup', 'category' => 'vehicle', 'icon' => 'directions_car', 'price' => 1200,
                 'description' => 'Look up a vehicle registration certificate: status, class, model and validity dates.',
                 'request' => ['method' => 'POST', 'url' => $base.'/rc/details', 'query' => [], 'headers' => $headers, 'body_type' => 'json', 'body' => ['rc_number' => '{{input.rc_number}}'], 'timeout_seconds' => 20, 'allow_redirects' => false, 'mock_fixture' => 'rc'],
                 'fields' => [['key' => 'rc_number', 'label' => 'Vehicle Registration Number', 'type' => 'text', 'required' => true, 'placeholder' => 'MH12AB1234', 'hint' => 'As printed on the RC, without spaces', 'pattern' => '^[A-Z0-9]{6,12}$', 'pattern_message' => 'Enter 6–12 letters and digits, for example MH12AB1234.', 'max_length' => 14, 'transform' => 'uppercase', 'strip_spaces' => true, 'mask' => 'none']],

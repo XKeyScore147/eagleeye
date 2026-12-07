@@ -13,13 +13,13 @@ class OutcomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, icon, color, sub) = switch (run.outcome) {
       'verified' => (
-        'Verified',
+        'Found',
         Icons.check_circle,
         Ee.green,
         'Details confirmed with the source.',
       ),
       'no_match' => (
-        'No Match',
+        'Not found',
         Icons.block,
         Ee.text,
         'The source returned no record for these details.',

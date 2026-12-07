@@ -216,7 +216,7 @@ class VerificationService
                     'verification_request_id' => $locked->id,
                     'fields' => $mapped['fields'] ?? [],
                     'rows' => $mapped['rows'] ?? [],
-                    'summary' => $outcome === 'verified' ? 'Verified' : 'No Match',
+                    'summary' => $outcome === 'verified' ? 'Found' : 'Not found',
                     'expires_at' => now()->addDays((int) config('eagleeye.verification.result_retention_days')),
                 ]);
             }
@@ -320,8 +320,8 @@ class VerificationService
             'status' => $r->status,
             'outcome' => $r->outcome,
             'outcome_label' => match ($r->outcome) {
-                'verified' => 'Verified',
-                'no_match' => 'No Match',
+                'verified' => 'Found',
+                'no_match' => 'Not found',
                 'failed' => 'Failed',
                 default => 'In progress',
             },

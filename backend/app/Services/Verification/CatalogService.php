@@ -104,7 +104,7 @@ class CatalogService
             'form' => ['fields' => (new FormSchema($v->form_schema))->publicFields()],
             'consent' => ! empty($consent['required']) ? ['required' => true, 'text' => $consent['text'] ?? '', 'version' => $consent['version'] ?? '1'] : null,
             'purpose_required' => (bool) ($consent['purpose_required'] ?? false),
-            'action_label' => 'Verify for '.Money::format($pricePaise),
+            'action_label' => 'Run check for '.Money::format($pricePaise),
         ];
     }
 }

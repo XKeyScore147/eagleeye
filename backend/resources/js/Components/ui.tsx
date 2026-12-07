@@ -139,7 +139,7 @@ export function statusTone(status?: string | null): Tone {
 }
 
 export function OutcomeBadge({ outcome, label }: { outcome: string | null; label?: string }) {
-    const map: Record<string, [Tone, string]> = { verified: ['green', 'Verified'], no_match: ['neutral', 'No Match'], failed: ['rose', 'Failed'] };
+    const map: Record<string, [Tone, string]> = { verified: ['green', 'Found'], no_match: ['neutral', 'Not found'], failed: ['rose', 'Failed'] };
     const [tone, text]: [Tone, string] = outcome ? map[outcome] ?? ['neutral', outcome] : ['amber', 'In progress'];
     return <Badge tone={tone}>{label ?? text}</Badge>;
 }

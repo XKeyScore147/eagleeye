@@ -359,7 +359,7 @@ class _ActivityTabState extends State<ActivityTab> {
   @override
   Widget build(BuildContext context) {
     if (!_loaded) return _error != null ? ErrorRetry(message: _error!, onRetry: _load) : const Center(child: CircularProgressIndicator());
-    const filters = {null: 'All', 'verified': 'Verified', 'no_match': 'No Match', 'failed': 'Failed', 'pending': 'In progress'};
+    const filters = {null: 'All', 'verified': 'Found', 'no_match': 'Not found', 'failed': 'Failed', 'pending': 'In progress'};
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.all(16), children: [

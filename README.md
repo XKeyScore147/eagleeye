@@ -1,6 +1,6 @@
 # EagleEye
 
-A prepaid verification SaaS. Approved customers run checks (PAN, DIN, RC and any check the team publishes) from the Flutter app or the web portal. Each check is paid from a rupee wallet and charged only for a completed result.
+A prepaid OSINT checking platform. Approved customers run checks (PAN, DIN, RC and any check the team publishes) from the Flutter app or the web portal. Each check is paid from a rupee wallet and charged only for a completed result.
 
 | Part | Path | Stack |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ All seeded accounts and the mock fixture inputs are listed in [docs/SETUP.md](do
 1. **Reserve.** Starting a check holds its price. Available balance = posted balance − active holds. A conditional update under a row lock makes overspending impossible, even with parallel submissions.
 2. **Call once.** The provider is called once. Ambiguous calls are never retried automatically.
 3. **Settle or release.**
-   - HTTP 200 with a valid completed result (**Verified** or **No Match**): one charge, under a unique settlement reference.
+   - HTTP 200 with a valid completed result (**Found** or **Not found**): one charge, under a unique settlement reference.
    - HTTP 200 with a provider error, a malformed or unrecognised 200, any non-200, or a timeout: the hold is released with no charge.
 4. **Idempotency.** Every submission carries an `Idempotency-Key`. Replays return the original run, and clients poll by reference.
 

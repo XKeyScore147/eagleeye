@@ -80,7 +80,7 @@ CURL;
         $this->getJson('/api/v1/checks/gstin-verification')->assertOk()
             ->assertJsonPath('data.price.paise', 850)
             ->assertJsonPath('data.form.fields.0.key', 'gstin')
-            ->assertJsonPath('data.action_label', 'Verify for ₹8.50')
+            ->assertJsonPath('data.action_label', 'Run check for ₹8.50')
             ->assertJsonMissingPath('data.form.fields.0.maps_to');
         $this->runCheck($user, 'gstin-verification', ['gstin' => '27AAPFU0939F1ZV'])->assertCreated()
             ->assertJsonPath('data.outcome', 'verified')->assertJsonPath('data.result.fields.0.label', 'Lookup result')->assertJsonPath('data.charged.paise', 850);

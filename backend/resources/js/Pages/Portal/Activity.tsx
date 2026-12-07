@@ -41,7 +41,7 @@ export default function Activity({ checks, retention_days }: { checks: { slug: s
                     {checks.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                 </Select>
                 <Select aria-label="Outcome" value={filters.outcome} onChange={(e) => setFilters({ ...filters, outcome: e.target.value })}>
-                    <option value="">All outcomes</option><option value="verified">Verified</option><option value="no_match">No Match</option><option value="failed">Failed</option><option value="pending">In progress</option>
+                    <option value="">All outcomes</option><option value="verified">Found</option><option value="no_match">Not found</option><option value="failed">Failed</option><option value="pending">In progress</option>
                 </Select>
                 <Input type="date" aria-label="From date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
                 <Input type="date" aria-label="To date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />

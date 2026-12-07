@@ -5,7 +5,7 @@ import { Button, Input, Mono, cx } from '@/Components/ui';
 /**
  * "Choose what to show": a collapsible, searchable tree of a real provider response.
  * Tick a value to show it to the customer, turn a list of records into a table, or turn
- * any value into a Verified / No Match rule. Built for very large responses (credit
+ * any value into a Found / Not found rule. Built for very large responses (credit
  * bureau reports): only expanded branches render, and lists show their first record.
  */
 
@@ -65,7 +65,7 @@ type Suggestion = {
     keyField: { path: string; key: string } | null;
 };
 
-/** Guess a sensible setup from one response: what to show, and how to recognise Verified / No Match. */
+/** Guess a sensible setup from one response: what to show, and how to recognise Found / Not found. */
 export function suggest(body: Json): Suggestion | null {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
     // 1. Success flag at the top level: status: true / "success", success: true, statusCode: 200…
@@ -103,14 +103,14 @@ export function suggest(body: Json): Suggestion | null {
     return { fields, flag, keyField: kf ? { path: kf.path, key: kf.key } : null };
 }
 
-/** The Verified / No Match rules a suggestion stands for. */
+/** The Found / Not found rules a suggestion stands for. */
 export function suggestedRules(suggestion: Suggestion): ExplorerRule[] {
     const out: ExplorerRule[] = [];
     const verified: ExplorerRule['conditions'] = [];
     if (suggestion.flag) verified.push({ path: suggestion.flag.path, op: 'equals', value: suggestion.flag.value });
     if (suggestion.keyField) verified.push({ path: suggestion.keyField.path, op: 'exists' });
     if (verified.length) out.push({ outcome: 'verified', match: 'all', conditions: verified });
-    // No Match only when the provider says "success" but the key value is absent; without a flag, errors could be charged.
+    // Not found only when the provider says "success" but the key value is absent; without a flag, errors could be charged.
     if (suggestion.flag && suggestion.keyField) out.push({ outcome: 'no_match', match: 'all', conditions: [{ path: suggestion.flag.path, op: 'equals', value: suggestion.flag.value }, { path: suggestion.keyField.path, op: 'missing' }] });
     return out;
 }
@@ -333,11 +333,11 @@ export default function ResponseExplorer({ body, source, savedAt, schema, rules,
             {showSuggestion && suggestion && (
                 <div className="rounded-ee border border-ee-cyan/40 bg-ee-cyan/5 p-4">
                     <p className="font-display font-semibold text-ee-cyan">{fresh ? 'Suggested setup' : 'Suggested rules for this response'}</p>
-                    {!fresh && <p className="mt-1 text-sm text-ee-muted">None of your rules match this response, so it would come out as Failed. You have {rules.length} outcome rule{rules.length === 1 ? '' : 's'} now: {rules.map((r) => `${r.outcome === 'verified' ? 'Verified' : r.outcome === 'no_match' ? 'No Match' : 'Failed'} when ${ruleText(r)}`).join('; ')}.</p>}
+                    {!fresh && <p className="mt-1 text-sm text-ee-muted">None of your rules match this response, so it would come out as Failed. You have {rules.length} outcome rule{rules.length === 1 ? '' : 's'} now: {rules.map((r) => `${r.outcome === 'verified' ? 'Found' : r.outcome === 'no_match' ? 'Not found' : 'Failed'} when ${ruleText(r)}`).join('; ')}.</p>}
                     <ul className="mt-2 space-y-1 text-sm">
                         {(fresh || schema.fields.length === 0) && suggestion.fields.length > 0 && <li><span className="text-ee-muted">Show:</span> {suggestion.fields.map((f) => humanize(f.key)).join(', ')}</li>}
-                        {(suggestion.flag || suggestion.keyField) && <li><span className="text-ee-muted">Verified when:</span> {[flagText, keyText && `${keyText} is present`].filter(Boolean).join(' and ')}</li>}
-                        {suggestion.flag && suggestion.keyField && <li><span className="text-ee-muted">No Match when:</span> {flagText} and {keyText} is missing</li>}
+                        {(suggestion.flag || suggestion.keyField) && <li><span className="text-ee-muted">Found when:</span> {[flagText, keyText && `${keyText} is present`].filter(Boolean).join(' and ')}</li>}
+                        {suggestion.flag && suggestion.keyField && <li><span className="text-ee-muted">Not found when:</span> {flagText} and {keyText} is missing</li>}
                         <li className="text-xs text-ee-muted">Anything else (errors, timeouts, other responses) is Failed and never charged.</li>
                     </ul>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -401,10 +401,10 @@ export default function ResponseExplorer({ body, source, savedAt, schema, rules,
                                         <button type="button" className="rounded px-2 py-0.5 font-sans text-[11px] text-ee-muted hover:bg-ee-raised hover:text-ee-text" onClick={() => setMenu(menu === n.id ? null : n.id)} aria-haspopup="menu" aria-expanded={menu === n.id}>Rule…</button>
                                         {menu === n.id && (
                                             <span role="menu" className="absolute right-0 top-6 z-20 flex w-64 flex-col rounded-ee border border-ee-border bg-ee-surface p-1 font-sans text-xs shadow-lg">
-                                                {!isRedacted(n.value) && !Array.isArray(n.value) && n.value !== null && <button role="menuitem" type="button" className="rounded px-2 py-1.5 text-left hover:bg-ee-raised" onClick={() => addRule('verified', { path: n.path, op: 'equals', value: n.value })}>Verified when this equals <Mono>{preview(n.value)}</Mono></button>}
-                                                <button role="menuitem" type="button" className="rounded px-2 py-1.5 text-left hover:bg-ee-raised" onClick={() => addRule('verified', { path: n.path, op: 'exists' })}>Verified when this is present</button>
-                                                {!isRedacted(n.value) && !Array.isArray(n.value) && n.value !== null && <button role="menuitem" type="button" className="rounded px-2 py-1.5 text-left hover:bg-ee-raised" onClick={() => addRule('no_match', { path: n.path, op: 'equals', value: n.value })}>No Match when this equals <Mono>{preview(n.value)}</Mono></button>}
-                                                <button role="menuitem" type="button" className="rounded px-2 py-1.5 text-left hover:bg-ee-raised" onClick={() => addRule('no_match', { path: n.path, op: 'missing' })}>No Match when this is missing</button>
+                                                {!isRedacted(n.value) && !Array.isArray(n.value) && n.value !== null && <button role="menuitem" type="button" className="rounded px-2 py-1.5 text-left hover:bg-ee-raised" onClick={() => addRule('verified', { path: n.path, op: 'equals', value: n.value })}>Found when this equals <Mono>{preview(n.value)}</Mono></button>}
+                                                <button role="menuitem" type="button" className="rounded px-2 py-1.5 text-left hover:bg-ee-raised" onClick={() => addRule('verified', { path: n.path, op: 'exists' })}>Found when this is present</button>
+                                                {!isRedacted(n.value) && !Array.isArray(n.value) && n.value !== null && <button role="menuitem" type="button" className="rounded px-2 py-1.5 text-left hover:bg-ee-raised" onClick={() => addRule('no_match', { path: n.path, op: 'equals', value: n.value })}>Not found when this equals <Mono>{preview(n.value)}</Mono></button>}
+                                                <button role="menuitem" type="button" className="rounded px-2 py-1.5 text-left hover:bg-ee-raised" onClick={() => addRule('no_match', { path: n.path, op: 'missing' })}>Not found when this is missing</button>
                                             </span>
                                         )}
                                     </span>

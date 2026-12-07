@@ -119,8 +119,8 @@ class OutcomeBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     if (inProgress || outcome == null) return const StatusBadge(label: 'In progress', tone: Tone.amber, icon: Icons.schedule);
     return switch (outcome) {
-      'verified' => const StatusBadge(label: 'Verified', tone: Tone.green, icon: Icons.check_circle_outline),
-      'no_match' => const StatusBadge(label: 'No Match', tone: Tone.neutral, icon: Icons.block),
+      'verified' => const StatusBadge(label: 'Found', tone: Tone.green, icon: Icons.check_circle_outline),
+      'no_match' => const StatusBadge(label: 'Not found', tone: Tone.neutral, icon: Icons.block),
       _ => const StatusBadge(label: 'Failed', tone: Tone.rose, icon: Icons.cancel_outlined),
     };
   }

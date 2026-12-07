@@ -12,7 +12,7 @@ const items = [
     { href: '/admin/approvals', label: 'Approvals', icon: BadgeCheck, perm: 'applications.review' },
     { href: '/admin/users', label: 'Users', icon: Users, perm: 'users.view' },
     { href: '/admin/api-builder', label: 'API Builder', icon: Code2, perm: 'checks.manage' },
-    { href: '/admin/activity', label: 'Verification Activity', icon: Activity, perm: 'verification.view' },
+    { href: '/admin/activity', label: 'Check Activity', icon: Activity, perm: 'verification.view' },
     { href: '/admin/profit', label: 'Profit & Loss', icon: TrendingUp, perm: 'payments.manage' },
     { href: '/admin/payments', label: 'Payments', icon: CreditCard, perm: 'payments.manage' },
     { href: '/admin/notifications', label: 'Notifications', icon: Bell, perm: 'notifications.manage' },

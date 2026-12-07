@@ -510,7 +510,7 @@ function ResponseStep({ draft, readOnly, paths, formats, masks, ops, update, onG
                                 <Field label="Format" htmlFor={`rf${i}`}><Select id={`rf${i}`} value={f.format} onChange={(e) => update((d) => { ensure(d).fields[i].format = e.target.value; })}>{formats.map((x) => <option key={x}>{x}</option>)}</Select></Field>
                                 <div className="flex flex-wrap items-center gap-4 text-xs md:col-span-2 xl:col-span-4">
                                     <span className="text-ee-muted">Show for:</span>
-                                    {(['verified', 'no_match'] as const).map((o) => <Checkbox key={o} label={o === 'verified' ? 'Verified' : 'No Match'} checked={(f.outcomes ?? []).includes(o)} onChange={(v) => update((d) => { const fx = ensure(d).fields[i]; fx.outcomes = v ? [...(fx.outcomes ?? []), o] : (fx.outcomes ?? []).filter((x) => x !== o); })} />)}
+                                    {(['verified', 'no_match'] as const).map((o) => <Checkbox key={o} label={o === 'verified' ? 'Found' : 'Not found'} checked={(f.outcomes ?? []).includes(o)} onChange={(v) => update((d) => { const fx = ensure(d).fields[i]; fx.outcomes = v ? [...(fx.outcomes ?? []), o] : (fx.outcomes ?? []).filter((x) => x !== o); })} />)}
                                     <Checkbox label="Copy button" checked={!!f.copyable} onChange={(v) => update((d) => { ensure(d).fields[i].copyable = v; })} />
                                     <Checkbox label="Only when…" checked={!!f.show_when} onChange={(v) => update((d) => { ensure(d).fields[i].show_when = v ? { path: f.path, op: 'exists' } : null; })} />
                                     {f.show_when && <ConditionRow c={f.show_when} ops={ops} paths={paths} id={`sw${i}`} onChange={(c) => update((d) => { ensure(d).fields[i].show_when = c; })} />}
@@ -567,14 +567,14 @@ function OutcomeStep({ draft, readOnly, paths, ops, update }: { draft: Version; 
     return (
         <Card title="Outcome rules" actions={!readOnly && <Button size="sm" onClick={() => update((d) => { d.outcome_rules = [...(d.outcome_rules ?? []), { outcome: 'verified', match: 'all', conditions: [{ path: '$.status', op: 'equals', value: 'success' }] }]; })}><Plus className="size-4" />Add rule</Button>}>
             <Alert tone="cyan" title="How billing follows these rules">
-                Rules are checked top to bottom on <b>HTTP 200</b> responses only. The first match wins. <b>Verified</b> and <b>No Match</b> are charged. <b>Failed</b> releases the reserved amount. A 200 that matches no rule counts as an unrecognised response and is not charged. Non-200 responses, timeouts and invalid JSON are always failures.
+                Rules are checked top to bottom on <b>HTTP 200</b> responses only. The first match wins. <b>Found</b> and <b>Not found</b> are charged. <b>Failed</b> releases the reserved amount. A 200 that matches no rule counts as an unrecognised response and is not charged. Non-200 responses, timeouts and invalid JSON are always failures.
             </Alert>
             <fieldset disabled={readOnly} className="mt-4 space-y-3">
                 {rules.map((r, i) => (
                     <div key={i} className="rounded-ee border border-ee-border bg-ee-bg/40 p-3">
                         <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
                             <span className="text-ee-muted">#{i + 1} Result is</span>
-                            <Select className="w-36" value={r.outcome} onChange={(e) => update((d) => { d.outcome_rules![i].outcome = e.target.value as any; })} aria-label="Outcome"><option value="verified">Verified</option><option value="no_match">No Match</option><option value="failed">Failed</option></Select>
+                            <Select className="w-36" value={r.outcome} onChange={(e) => update((d) => { d.outcome_rules![i].outcome = e.target.value as any; })} aria-label="Outcome"><option value="verified">Found</option><option value="no_match">Not found</option><option value="failed">Failed</option></Select>
                             <span className="text-ee-muted">when</span>
                             <Select className="w-24" value={r.match} onChange={(e) => update((d) => { d.outcome_rules![i].match = e.target.value as any; })} aria-label="Match"><option value="all">all</option><option value="any">any</option></Select>
                             <span className="text-ee-muted">of these match</span>
@@ -654,7 +654,7 @@ function TestStep({ draft, update, readOnly, defaultEnv, beforeRun, onPaths, onR
                 <div className="grid gap-4 sm:grid-cols-3">
                     <Field label="Source" htmlFor="src"><Select id="src" value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="live">Call the provider</option><option value="paste">Paste a sample response</option></Select></Field>
                     {mode === 'live' && <Field label="Environment" htmlFor="tenv"><Select id="tenv" value={env} onChange={(e) => setEnv(e.target.value)}><option value="mock">Mock fixtures</option><option value="test">Test credentials</option><option value="production">Production credentials</option></Select></Field>}
-                    <Field label="Save response as sample" htmlFor="sa" hint="API keys and tokens are hidden before saving."><Select id="sa" value={saveAs} onChange={(e) => setSaveAs(e.target.value)}><option value="">Don't save</option><option value="success">Verified sample</option><option value="no_match">No Match sample</option><option value="failure">Failure sample</option></Select></Field>
+                    <Field label="Save response as sample" htmlFor="sa" hint="API keys and tokens are hidden before saving."><Select id="sa" value={saveAs} onChange={(e) => setSaveAs(e.target.value)}><option value="">Don't save</option><option value="success">Found sample</option><option value="no_match">Not found sample</option><option value="failure">Failure sample</option></Select></Field>
                 </div>
                 {env === 'production' && mode === 'live' && <div className="mt-3"><Alert tone="amber">This calls the real provider with production credentials and may cost money. Tests never touch a customer wallet.</Alert></div>}
                 {mode === 'live' && env === 'mock' && <p className="mt-3 text-xs text-ee-muted">Mock tokens: values containing <Mono>NOMAT</Mono>/<Mono>00000000</Mono> → no match · <Mono>ERROR</Mono>/<Mono>99999200</Mono> → 200 provider error · <Mono>FAILS</Mono>/<Mono>99999500</Mono> → HTTP 500 · <Mono>TIMEO</Mono>/<Mono>99999408</Mono> → timeout · <Mono>BADJS</Mono>/<Mono>99999999</Mono> → invalid JSON.</p>}
@@ -693,7 +693,7 @@ function TestStep({ draft, update, readOnly, defaultEnv, beforeRun, onPaths, onR
                     ) : res.evaluation && (
                         <div className="mb-4 grid gap-3 sm:grid-cols-4">
                             <Info label="HTTP status" value={res.response?.transport_error ? res.response.transport_error : String(res.response?.status)} />
-                            <Info label="Outcome" value={({ verified: 'Verified', no_match: 'No Match', failed: 'Failed' } as Record<string, string>)[res.evaluation.outcome] ?? res.evaluation.outcome} />
+                            <Info label="Outcome" value={({ verified: 'Found', no_match: 'Not found', failed: 'Failed' } as Record<string, string>)[res.evaluation.outcome] ?? res.evaluation.outcome} />
                             <Info label="Would charge" value={res.evaluation.chargeable ? 'Yes' : 'No, nothing charged'} />
                             <Info label="Time" value={res.source !== 'sample' && res.response?.duration_ms != null ? `${res.response.duration_ms} ms` : '—'} />
                         </div>
@@ -703,8 +703,8 @@ function TestStep({ draft, update, readOnly, defaultEnv, beforeRun, onPaths, onR
                             <p className="font-display font-semibold text-ee-amber">{replaced ? 'Rules replaced. Run the test again to confirm.' : 'Your outcome rules don\'t fit this response'}</p>
                             {!replaced && <>
                                 <ul className="mt-2 space-y-1 text-sm">
-                                    <li><span className="text-ee-muted">You have:</span> {rules.map((r) => `${r.outcome === 'verified' ? 'Verified' : r.outcome === 'no_match' ? 'No Match' : 'Failed'} when ${ruleText(r)}`).join('; ')}</li>
-                                    <li><span className="text-ee-muted">Suggested:</span> {fixRules.map((r) => `${r.outcome === 'verified' ? 'Verified' : 'No Match'} when ${ruleText(r)}`).join('; ')}</li>
+                                    <li><span className="text-ee-muted">You have:</span> {rules.map((r) => `${r.outcome === 'verified' ? 'Found' : r.outcome === 'no_match' ? 'Not found' : 'Failed'} when ${ruleText(r)}`).join('; ')}</li>
+                                    <li><span className="text-ee-muted">Suggested:</span> {fixRules.map((r) => `${r.outcome === 'verified' ? 'Found' : 'Not found'} when ${ruleText(r)}`).join('; ')}</li>
                                 </ul>
                                 <div className="mt-3 flex flex-wrap gap-2">
                                     <Button onClick={() => { update((d) => { d.outcome_rules = fixRules as Rule[]; }); setReplaced(true); }}><Wand2 className="size-4" />Use suggested rules</Button>
@@ -809,7 +809,7 @@ function PublishStep({ check, draft, problems, versions, dirty, save }: { check:
                     ) : (
                         <Alert tone="green" title="Ready to publish">Publishing makes this version live in the app and web portal immediately. Runs already in progress keep the version they started with.</Alert>
                     )}
-                    {!hasSuccessSample && <p className="mt-3 flex items-center gap-1 text-sm text-ee-amber"><AlertTriangle className="size-4" />No successful test response is saved yet. Run a test and save it as the Verified sample.</p>}
+                    {!hasSuccessSample && <p className="mt-3 flex items-center gap-1 text-sm text-ee-amber"><AlertTriangle className="size-4" />No successful test response is saved yet. Run a test and save it as the Found sample.</p>}
                     <div className="mt-4 flex justify-end"><Button disabled={problems.length > 0} onClick={async () => { if (dirty && !(await save())) return; setConfirm(true); }}><Rocket className="size-4" />Publish</Button></div>
                 </Card>
             )}
@@ -860,7 +860,7 @@ function LivePreview({ check, draft }: { check: Props['check']; draft: Version |
     return (
         <div className="space-y-3">
             <Tabs value={tab} onChange={setTab} tabs={[{ value: 'form', label: 'Form Preview' }, { value: 'result', label: 'Result Preview' }]} />
-            {tab === 'result' && <Select value={sample} onChange={(e) => setSample(e.target.value as any)} aria-label="Sample"><option value="latest">Latest test response</option><option value="success">Verified sample</option><option value="no_match">No Match sample</option><option value="failure">Failure sample</option></Select>}
+            {tab === 'result' && <Select value={sample} onChange={(e) => setSample(e.target.value as any)} aria-label="Sample"><option value="latest">Latest test response</option><option value="success">Found sample</option><option value="no_match">Not found sample</option><option value="failure">Failure sample</option></Select>}
             <MobileFrame title={check.name}>
                 {tab === 'form' ? (
                     <div className="space-y-3">
@@ -869,13 +869,13 @@ function LivePreview({ check, draft }: { check: Props['check']; draft: Version |
                         {draft?.consent?.purpose_required && <Field label="Purpose" htmlFor="pv-purpose"><Input id="pv-purpose" placeholder="Why are you running this check?" /></Field>}
                         {draft?.consent?.required && <label className="flex gap-2 text-xs text-ee-muted"><input type="checkbox" className="mt-0.5 accent-[var(--color-ee-cyan)]" />{draft.consent.text || 'Consent text'}</label>}
                         <div className="rounded-ee border border-ee-border bg-ee-surface p-2 text-xs"><span className="text-ee-muted">Price</span> <span className="float-right font-display">{price}</span></div>
-                        <button type="button" className="w-full rounded-ee bg-ee-cyan py-2.5 font-display text-sm font-semibold text-ee-ink">Verify for {price}</button>
+                        <button type="button" className="w-full rounded-ee bg-ee-cyan py-2.5 font-display text-sm font-semibold text-ee-ink">Run check for {price}</button>
                     </div>
                 ) : preview?.missing_sample ? (
                     <p className="text-xs text-ee-muted">{sample === 'latest' ? 'No test response yet. Run a test call first.' : `No ${sample.replace('_', ' ')} sample saved yet. Run a test and save its response as a sample.`}</p>
                 ) : preview ? (
                     <div className="space-y-3">
-                        {preview.rules_missing && <p className="rounded-ee border border-ee-amber/40 bg-ee-amber/10 p-2 text-[11px] text-ee-amber">Previewed as Verified. Add outcome rules before publishing.</p>}
+                        {preview.rules_missing && <p className="rounded-ee border border-ee-amber/40 bg-ee-amber/10 p-2 text-[11px] text-ee-amber">Previewed as Found. Add outcome rules before publishing.</p>}
                         <OutcomeHeader outcome={(preview.outcome ?? 'failed') as any} title={check.name} />
                         {preview.outcome === 'failed' ? <p className="text-xs text-ee-muted">The check could not be completed. Your wallet was not charged.</p> : <ResultFields compact fields={preview.fields} rows={preview.rows} />}
                         <p className="text-[11px] text-ee-faint">Reference <span className="font-mono">EE-XXXXXXXX</span></p>
