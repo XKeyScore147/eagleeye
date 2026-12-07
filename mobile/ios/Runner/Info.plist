@@ -66,5 +66,14 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>EagleEye connects to a development server on your local network.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>EagleEye needs access to your photos so you can upload a copy of your ID document.</string>
 </dict>
 </plist>

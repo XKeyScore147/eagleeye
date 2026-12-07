@@ -17,6 +17,35 @@ flutter run --dart-define=API_BASE_URL=http://localhost:8000/api/v1  # iOS simul
 
 Plain `http://` is allowed in Android **debug** builds only (`android/app/src/debug/AndroidManifest.xml`). Release builds require HTTPS. iOS blocks plain HTTP except to `localhost` on the simulator.
 
+## Build for iPhone (macOS)
+
+Needs a Mac with Xcode 26+ (App Store), CocoaPods (`brew install cocoapods`) and Flutter 3.50+.
+Run `flutter doctor` and fix anything it lists under Xcode.
+
+1. Signing (once): open `ios/Runner.xcworkspace` in Xcode, select **Runner → Signing & Capabilities**, choose your
+   Team (a free Apple ID works for your own phone) and change the bundle identifier `com.eagleeye.eagleeye` to one you own.
+2. Plug in the iPhone, tap **Trust**, and turn on **Settings → Privacy & Security → Developer Mode**.
+3. Start the backend so the phone can reach it: `php artisan serve --host=0.0.0.0` (find the Mac's IP with
+   `ipconfig getifaddr en0`).
+4. Run on the phone:
+
+   ```bash
+   flutter run --release --dart-define=API_BASE_URL=http://192.168.1.20:8000/api/v1
+   ```
+
+   With a free Apple ID, open **Settings → General → VPN & Device Management** on the phone and trust your developer
+   profile the first time. Allow **Local Network** when iOS asks.
+5. For TestFlight or the App Store (paid Apple Developer account), point at your HTTPS server:
+
+   ```bash
+   flutter build ipa --release --dart-define=API_BASE_URL=https://api.example.com/api/v1
+   ```
+
+   Upload `build/ios/ipa/*.ipa` with the Transporter app, or open `build/ios/archive/Runner.xcarchive` in Xcode and
+   choose **Distribute App**.
+
+Plain HTTP is allowed only to local-network addresses (for development); production must use HTTPS.
+
 ## Checks
 
 ```bash
