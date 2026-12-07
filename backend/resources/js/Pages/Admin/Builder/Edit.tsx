@@ -631,15 +631,27 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onResponse, onNext }:
             {res && (
                 <Card title="Test result">
                     {!res.ok && <Alert tone="rose" title="Inputs failed validation">Fix the highlighted fields. Nothing was sent to the provider.</Alert>}
-                    {res.evaluation && (
+                    {res.evaluation && !(draft.outcome_rules ?? []).length && res.response && res.response.status >= 200 && res.response.status < 300 && typeof res.response.body === 'object' ? (
+                        // No rules yet: a 2xx JSON response is a success for setup purposes, not a "failed" check.
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-ee border border-ee-green/40 bg-ee-green/10 p-4">
+                            <div className="flex items-center gap-3">
+                                <CheckCircle2 className="size-6 shrink-0 text-ee-green" />
+                                <div>
+                                    <p className="font-display font-semibold text-ee-green">Response received</p>
+                                    <p className="text-sm text-ee-muted">HTTP {res.response.status}{res.source !== 'sample' && res.response.duration_ms ? ` in ${res.response.duration_ms} ms` : ''}. Next, pick what customers see. EagleEye suggests it for you.</p>
+                                </div>
+                            </div>
+                            <Button onClick={onNext}>Choose what to show<ChevronRight className="size-4" /></Button>
+                        </div>
+                    ) : res.evaluation && (
                         <div className="mb-4 grid gap-3 sm:grid-cols-4">
                             <Info label="HTTP status" value={res.response?.transport_error ? res.response.transport_error : String(res.response?.status)} />
                             <Info label="Outcome" value={({ verified: 'Verified', no_match: 'No Match', failed: 'Failed' } as Record<string, string>)[res.evaluation.outcome] ?? res.evaluation.outcome} />
                             <Info label="Would charge" value={res.evaluation.chargeable ? 'Yes' : 'No, nothing charged'} />
-                            <Info label="Time" value={res.response?.duration_ms != null ? `${res.response.duration_ms} ms` : '—'} />
+                            <Info label="Time" value={res.source !== 'sample' && res.response?.duration_ms != null ? `${res.response.duration_ms} ms` : '—'} />
                         </div>
                     )}
-                    {res.evaluation?.diagnostic != null && <p className="mb-4 text-sm text-ee-muted">{res.evaluation.failure_code && <Mono>{res.evaluation.failure_code}</Mono>} {diagnosticText(res.evaluation.diagnostic)}.{res.evaluation.failure_code === 'unrecognized_response' && ' Choose what to show and set Verified / No Match rules in the next step.'}{res.evaluation.matched_rule != null && ` (rule #${res.evaluation.matched_rule + 1})`}</p>}
+                    {res.evaluation?.diagnostic != null && (draft.outcome_rules ?? []).length > 0 && <p className="mb-4 text-sm text-ee-muted">{res.evaluation.failure_code && <Mono>{res.evaluation.failure_code}</Mono>} {diagnosticText(res.evaluation.diagnostic)}.{res.evaluation.failure_code === 'unrecognized_response' && ' None of your outcome rules matched this response. Adjust them in Outcome rules.'}{res.evaluation.matched_rule != null && ` (rule #${res.evaluation.matched_rule + 1})`}</p>}
                     {res.result_preview && (res.result_preview.fields.length > 0 || res.result_preview.rows.length > 0) && <div className="mb-4"><ResultFields fields={res.result_preview.fields} rows={res.result_preview.rows} /></div>}
                     <div className="space-y-2">
                         <JsonBlock title={<>Request sent <span className="text-ee-faint">(secrets masked)</span></>} value={res.request_preview} />

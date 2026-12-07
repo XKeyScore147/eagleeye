@@ -60,6 +60,52 @@ export function inferMask(key: string): string {
 
 const seg = (key: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ? `.${key}` : `['${key}']`);
 
+const BOOKKEEPING = /^(reference|ref|ref_?id|reference_?id|request_?id|client_?ref(erence)?|txn_?id|transaction_?id|trace_?id|message|msg|status|status_?code|code|success|error|errors|timestamp)$/i;
+
+type Suggestion = {
+    fields: { path: string; key: string; value: Json; section?: string }[];
+    flag: { path: string; value: Json } | null;
+    keyField: { path: string; key: string } | null;
+};
+
+/** Guess a sensible setup from one response: what to show, and how to recognise Verified / No Match. */
+export function suggest(body: Json): Suggestion | null {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+    // 1. Success flag at the top level: status: true / "success", success: true, statusCode: 200…
+    let flag: Suggestion['flag'] = null;
+    for (const [k, v] of Object.entries(body)) {
+        const kl = k.toLowerCase();
+        if (['status', 'success', 'ok', 'result_status'].includes(kl) && (v === true || (typeof v === 'string' && /^(success|successful|ok|true|completed)$/i.test(v)))) { flag = { path: `$${seg(k)}`, value: v }; break; }
+    }
+    if (!flag) {
+        for (const [k, v] of Object.entries(body)) {
+            if (/^(status_?code|code|response_?code)$/i.test(k) && (v === 200 || v === '200' || v === 0 || v === '0')) { flag = { path: `$${seg(k)}`, value: v }; break; }
+        }
+    }
+    // 2. Main payload: data / result / … or the response itself.
+    const wrapperKey = Object.keys(body).find((k) => WRAPPERS.has(k.toLowerCase()) && body[k] && typeof body[k] === 'object' && !Array.isArray(body[k]));
+    const payload = (wrapperKey ? body[wrapperKey] : body) as Record<string, Json>;
+    const base = wrapperKey ? `$${seg(wrapperKey)}` : '$';
+    const scalar = (v: Json) => v === null || typeof v !== 'object' || (Array.isArray(v) && v.every((x) => x === null || typeof x !== 'object'));
+    let fields: Suggestion['fields'] = Object.entries(payload).filter(([k, v]) => scalar(v) && !BOOKKEEPING.test(k)).map(([k, v]) => ({ path: `${base}${seg(k)}`, key: k, value: v }));
+    if (!fields.length) {
+        // Reports with nested groups (credit bureaus): take the plain values of score / summary style groups.
+        for (const [gk, gv] of Object.entries(payload)) {
+            if (gv && typeof gv === 'object' && !Array.isArray(gv) && /(score|summary|overview|result|verification|status)/i.test(gk)) {
+                Object.entries(gv).filter(([k, v]) => scalar(v) && !BOOKKEEPING.test(k)).forEach(([k, v]) => fields.push({ path: `${base}${seg(gk)}${seg(k)}`, key: k, value: v, section: humanize(gk) }));
+            }
+        }
+    }
+    fields = fields.slice(0, 12);
+    // 3. The value that proves a match: an identifier or score, else the first field.
+    // Strongest identifiers first; mobile / email come last because they are usually what the customer typed.
+    const RANK = [/pan/i, /score/i, /(gstin|aadhaa?r|uan|cin|din|passport|voter|epic|licen[cs]e|rc_?n)/i, /(number|_no$|num$|id$)/i, /value/i, /name/i];
+    const typed = /(mobile|phone|msisdn|e?mail)/i;
+    const kf = RANK.map((re) => fields.find((f) => re.test(f.key) && !typed.test(f.key) && (re.source === 'name' || !/name$/i.test(f.key)))).find(Boolean) ?? fields.find((f) => !typed.test(f.key)) ?? fields[0];
+    if (!fields.length && !flag) return null;
+    return { fields, flag, keyField: kf ? { path: kf.path, key: kf.key } : null };
+}
+
 /** Flatten the response into nodes. Lists contribute only their first item (representative). */
 function flatten(body: Json, tables: Set<string>): Node[] {
     const out: Node[] = [];
@@ -199,12 +245,55 @@ export default function ResponseExplorer({ body, source, savedAt, schema, rules,
         setMenu(null);
     };
 
+    const suggestion = useMemo(() => suggest(body), [body]);
+    const [dismissed, setDismissed] = useState(false);
+    const showSuggestion = !readOnly && !dismissed && !!suggestion && schema.fields.length === 0 && schema.repeatables.length === 0 && rules.length === 0;
+    const flagText = suggestion?.flag ? `${suggestion.flag.path.replace(/^\$\.?/, '')} is ${JSON.stringify(suggestion.flag.value)}` : '';
+    const keyText = suggestion?.keyField?.key ?? '';
+    const applySuggestion = () => {
+        if (!suggestion) return;
+        onSchema((s) => {
+            const keys = new Set(s.fields.map((f) => f.key));
+            for (const f of suggestion.fields) {
+                let key = f.key.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'field';
+                for (let i = 2; keys.has(key); i++) key = `${key}_${i}`;
+                keys.add(key);
+                const format = inferFormat(f.key, f.value);
+                s.fields.push({ key, path: f.path, label: humanize(f.key), section: f.section, format, mask: inferMask(f.key), outcomes: ['verified'], copyable: format === 'uppercase' });
+            }
+        });
+        onRules((r) => {
+            const verified: ExplorerRule['conditions'] = [];
+            if (suggestion.flag) verified.push({ path: suggestion.flag.path, op: 'equals', value: suggestion.flag.value });
+            if (suggestion.keyField) verified.push({ path: suggestion.keyField.path, op: 'exists' });
+            if (verified.length) r.push({ outcome: 'verified', match: 'all', conditions: verified });
+            // No Match only when the provider says "success" but the key value is absent; without a flag, errors could be charged.
+            if (suggestion.flag && suggestion.keyField) r.push({ outcome: 'no_match', match: 'all', conditions: [{ path: suggestion.flag.path, op: 'equals', value: suggestion.flag.value }, { path: suggestion.keyField.path, op: 'missing' }] });
+        });
+        setDismissed(true);
+    };
+
     const expandAll = () => setOpen(new Set(nodes.filter((n) => n.kind !== 'value').map((n) => n.id)));
     const collapseAll = () => setOpen(new Set(nodes.filter((n) => n.depth === 0 && n.kind !== 'value').map((n) => n.id)));
     const shownCount = schema.fields.length + schema.repeatables.length;
 
     return (
         <div className="space-y-3">
+            {showSuggestion && suggestion && (
+                <div className="rounded-ee border border-ee-cyan/40 bg-ee-cyan/5 p-4">
+                    <p className="font-display font-semibold text-ee-cyan">Suggested setup</p>
+                    <ul className="mt-2 space-y-1 text-sm">
+                        {suggestion.fields.length > 0 && <li><span className="text-ee-muted">Show:</span> {suggestion.fields.map((f) => humanize(f.key)).join(', ')}</li>}
+                        {(suggestion.flag || suggestion.keyField) && <li><span className="text-ee-muted">Verified when:</span> {[flagText, keyText && `${keyText} is present`].filter(Boolean).join(' and ')}</li>}
+                        {suggestion.flag && suggestion.keyField && <li><span className="text-ee-muted">No Match when:</span> {flagText} and {keyText} is missing</li>}
+                        <li className="text-xs text-ee-muted">Anything else (errors, timeouts, other responses) is Failed and never charged.</li>
+                    </ul>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        <Button onClick={applySuggestion}>Use this setup</Button>
+                        <Button variant="ghost" onClick={() => setDismissed(true)}>I'll choose myself</Button>
+                    </div>
+                </div>
+            )}
             <div className="flex flex-wrap items-center gap-2 text-xs text-ee-muted">
                 <span>From the latest test response{source ? ` (${source})` : ''}{savedAt ? ` · ${new Date(savedAt).toLocaleString()}` : ''} · {leafCount.toLocaleString()} values</span>
                 <span className="ml-auto">{shownCount} shown to the customer</span>
