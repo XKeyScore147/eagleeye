@@ -1,6 +1,7 @@
 import { Laptop, ShieldCheck, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import PortalLayout from '@/Layouts/PortalLayout';
+import InstallPrompt from '@/Components/InstallPrompt';
 import { Alert, Badge, Button, Card, Field, Input, statusTone } from '@/Components/ui';
 import { api, apiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
@@ -30,6 +31,7 @@ export default function Account({ profile }: { profile: Profile }) {
 
     return (
         <PortalLayout title="Profile & security">
+            <InstallPrompt always />
             <div className="grid gap-6 lg:grid-cols-2">
                 <Card title="Profile">
                     <dl className="space-y-3 text-sm">

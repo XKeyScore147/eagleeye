@@ -46,7 +46,8 @@ class AuthController extends Controller
         ]);
     }
 
-    public function register(Request $request)
+    /** Validates and creates a new account; shared by the app (token) and the web portal (session). */
+    public function createAccount(Request $request): User
     {
         if (! GeneralSettings::get('registrations_open')) {
             throw new ApiError('registrations_closed', (string) GeneralSettings::get('registrations_closed_message'), 403);
@@ -83,6 +84,13 @@ class AuthController extends Controller
             return $user;
         });
         Audit::record('account.registered', $user, [], $user);
+
+        return $user;
+    }
+
+    public function register(Request $request)
+    {
+        $user = $this->createAccount($request);
 
         return response()->json($this->authPayload($user, $request, 'app'), 201);
     }

@@ -2,6 +2,7 @@ import '../css/app.css';
 import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import type { ComponentType } from 'react';
+import { startPwa } from './lib/pwa';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./Pages/**/*.tsx');
 
@@ -17,3 +18,5 @@ createInertiaApp({
     },
     progress: { color: '#00E7F0' },
 });
+
+startPwa();

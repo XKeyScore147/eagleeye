@@ -117,6 +117,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 Route::middleware('guest:web')->group(function () {
     Route::get('login', [PortalController::class, 'showLogin'])->name('portal.login');
     Route::post('login', [PortalController::class, 'login'])->middleware('throttle:auth');
+    Route::get('register', [PortalController::class, 'showRegister'])->name('portal.register');
+    Route::post('register', [PortalController::class, 'register'])->middleware('throttle:auth');
+    Route::get('forgot-password', [PortalController::class, 'showForgotPassword'])->name('portal.forgot');
 });
 Route::get('legal/{page}', fn (string $page) => Inertia::render('Portal/Legal', ['page' => $page]))->whereIn('page', ['terms', 'privacy'])->name('legal');
 
@@ -135,4 +138,5 @@ Route::middleware(['auth:web', \App\Http\Middleware\ExpireAppLinkSession::class]
     Route::get('wallet/receipts/{id}', [PortalController::class, 'receipt'])->whereNumber('id')->name('portal.receipt');
     Route::get('activity', [PortalController::class, 'activity'])->name('portal.activity');
     Route::get('account', [PortalController::class, 'account'])->name('portal.account');
+    Route::get('onboarding', [PortalController::class, 'onboarding'])->name('portal.onboarding');
 });

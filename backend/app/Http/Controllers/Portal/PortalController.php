@@ -4,15 +4,18 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Api\V1\AuthController as ApiAuth;
 use App\Http\Controllers\Controller;
+use App\Models\IdType;
 use App\Models\RechargeOrder;
 use App\Models\User;
 use App\Models\VerificationRequest;
 use App\Models\WalletLedgerEntry;
 use App\Services\Accounts\ApplicationService;
+use App\Services\Accounts\OtpService;
 use App\Services\Verification\CatalogService;
 use App\Services\Verification\VerificationService;
 use App\Services\Wallet\LedgerPresenter;
 use App\Services\Wallet\WalletService;
+use App\Support\GeneralSettings;
 use App\Support\Money;
 use App\Support\Phone;
 use Illuminate\Http\Request;
@@ -46,7 +49,55 @@ class PortalController extends Controller
         $request->session()->regenerate();
         $request->session()->put('signed_in_at', now()->getTimestamp());
 
-        return redirect()->intended('/');
+        $user = Auth::guard('web')->user();
+
+        return in_array($user->status, [User::STATUS_INCOMPLETE, User::STATUS_MORE_INFO], true) ? redirect('/onboarding') : redirect()->intended('/');
+    }
+
+    public function showRegister()
+    {
+        return Inertia::render('Portal/Register', [
+            'open' => (bool) GeneralSettings::get('registrations_open'),
+            'closed_message' => (string) GeneralSettings::get('registrations_closed_message'),
+            'policies' => ['terms_version' => config('eagleeye.policies.terms_version'), 'privacy_version' => config('eagleeye.policies.privacy_version')],
+        ]);
+    }
+
+    public function register(Request $request)
+    {
+        if (! GeneralSettings::get('registrations_open')) {
+            throw ValidationException::withMessages(['name' => (string) GeneralSettings::get('registrations_closed_message')]);
+        }
+        $user = app(ApiAuth::class)->createAccount($request);
+        Auth::guard('web')->login($user, true);
+        $request->session()->regenerate();
+        $request->session()->put('signed_in_at', now()->getTimestamp());
+
+        return redirect('/onboarding');
+    }
+
+    public function showForgotPassword()
+    {
+        return Inertia::render('Portal/ForgotPassword');
+    }
+
+    /** Sign-up steps after the account exists: verify contacts, ID proof, intended use, then the review status. */
+    public function onboarding(Request $request)
+    {
+        $user = $request->user();
+        if ($user->isApproved()) {
+            return redirect('/');
+        }
+
+        return Inertia::render('Portal/Onboarding', [
+            'application' => $this->applications->presentForUser($user),
+            'contacts' => app(OtpService::class)->status($user),
+            'id_types' => IdType::where('active', true)->orderBy('sort_order')->get()->map(fn ($t) => [
+                'code' => $t->code, 'name' => $t->name, 'document_requirement' => $t->document_requirement,
+            ]),
+            'otp' => ['length' => config('eagleeye.otp.length')],
+            'documents' => ['max_kb' => config('eagleeye.documents.max_kb')],
+        ]);
     }
 
     public function logout(Request $request)

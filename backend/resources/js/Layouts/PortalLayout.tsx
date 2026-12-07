@@ -3,6 +3,7 @@ import { Activity, ChevronDown, Home, LogOut, ScanSearch, User, Wallet } from 'l
 import { ReactNode, useState } from 'react';
 import { EagleMark, Wordmark } from '@/Components/Brand';
 import Flash from '@/Components/Flash';
+import InstallPrompt from '@/Components/InstallPrompt';
 import { Badge, cx, statusTone } from '@/Components/ui';
 import { SharedProps } from '@/types';
 
@@ -19,10 +20,10 @@ export default function PortalLayout({ title, children }: { title: string; child
     const [menu, setMenu] = useState(false);
 
     return (
-        <div className="min-h-screen pb-20 md:pb-0">
+        <div className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
             <Head title={title} />
             <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-ee-cyan focus:px-3 focus:py-2 focus:text-ee-ink">Skip to content</a>
-            <header className="sticky top-0 z-30 border-b border-ee-border bg-ee-bg/90 backdrop-blur">
+            <header className="sticky top-0 z-30 border-b border-ee-border bg-ee-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur">
                 <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
                     <Link href="/" className="flex items-center gap-2" aria-label="EagleEye home">
                         <EagleMark className="size-8" />
@@ -58,9 +59,10 @@ export default function PortalLayout({ title, children }: { title: string; child
             <main id="main" className="mx-auto max-w-6xl px-4 py-6">
                 {app.notice && <div role="status" className="mb-4 whitespace-pre-line rounded-ee border border-ee-cyan/40 bg-ee-cyan/5 px-4 py-3 text-sm">{app.notice}</div>}
                 <Flash />
+                {!url.startsWith('/account') && <InstallPrompt />}
                 {children}
                 {(app.support?.email || app.support?.phone) && (
-                    <p className="mt-10 mb-16 text-center text-xs text-ee-muted md:mb-0">
+                    <p className="mt-10 text-center text-xs text-ee-muted">
                         Need help? {app.support.email && <a className="text-ee-cyan hover:underline" href={`mailto:${app.support.email}`}>{app.support.email}</a>}
                         {app.support.email && app.support.phone && ' · '}
                         {app.support.phone && <a className="text-ee-cyan hover:underline" href={`tel:${app.support.phone.replace(/[^\d+]/g, '')}`}>{app.support.phone}</a>}
@@ -68,7 +70,7 @@ export default function PortalLayout({ title, children }: { title: string; child
                 )}
             </main>
             {/* Mobile web: same four destinations as the app's bottom tabs. */}
-            <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-ee-border bg-ee-bg/95 backdrop-blur md:hidden" aria-label="Primary">
+            <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-ee-border bg-ee-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Primary">
                 {nav.map((n) => (
                     <Link key={n.href} href={n.href} aria-current={n.match(url) ? 'page' : undefined}
                         className={cx('flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]', n.match(url) ? 'text-ee-cyan' : 'text-ee-muted')}>

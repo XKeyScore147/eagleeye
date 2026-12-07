@@ -212,3 +212,15 @@ Outbound calls go only to HTTPS hosts listed on the credential (plus the optiona
 - Have the Terms and Privacy pages (`/legal/terms`, `/legal/privacy`) reviewed. Bump `EAGLEEYE_TERMS_VERSION` / `EAGLEEYE_PRIVACY_VERSION` to make users re-accept.
 - Register SMS templates with your DLT provider and copy their exact wording into Admin → **Notifications**.
 - Back up MySQL and the private document storage. ID documents are kept for `ID_DOCUMENT_RETENTION_DAYS`, and result details for `VERIFICATION_RESULT_RETENTION_DAYS`.
+
+## Installable app (PWA)
+
+The customer portal is also the mobile app: customers open your site and install it to the home screen.
+
+- **HTTPS is required** for installing on Android and for the offline page (service worker). On a plain `http://` LAN address the portal still works, and iPhone "Add to Home Screen" still works, but Android shows no Install button.
+- **iPhone:** Safari → Share → Add to Home Screen. The portal shows this guide itself (banner on each page, and under Profile & security).
+- **Android / desktop Chrome:** an Install button appears in the portal banner.
+- Files: `public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, icons and iPhone launch screens in `public/pwa/`.
+- Serve `sw.js` with `Cache-Control: no-cache` so updates reach phones promptly. After changing `sw.js`, bump `VERSION` inside it.
+- The service worker caches only public build files and icons. Pages and API responses (account data) are never cached on the device.
+- An installed app on iPhone keeps its own sign-in, separate from Safari: customers sign in once inside the app.

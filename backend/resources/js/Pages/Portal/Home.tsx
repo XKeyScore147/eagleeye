@@ -15,7 +15,9 @@ export default function Home({ wallet, application, recent_checks, recent_runs }
                 <div className="mb-6">
                     <Alert tone={statusTone(application.status) === 'rose' ? 'rose' : 'amber'} title={`Account status: ${application.status_label}`}>
                         {application.reviewer_message ?? application.next_action?.label}
-                        <span className="block pt-1 text-ee-muted">Open the EagleEye app to complete or update your application.</span>
+                        {['incomplete', 'more_info_required'].includes(application.status)
+                            ? <Link href="/onboarding" className="mt-2 inline-block font-medium text-ee-cyan hover:underline">{application.status === 'incomplete' ? 'Finish signing up →' : 'Update your application →'}</Link>
+                            : <Link href="/onboarding" className="mt-2 inline-block font-medium text-ee-cyan hover:underline">View your application →</Link>}
                     </Alert>
                 </div>
             )}
