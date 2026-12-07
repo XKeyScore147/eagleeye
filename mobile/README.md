@@ -15,7 +15,7 @@ flutter run --dart-define=API_BASE_URL=http://localhost:8000/api/v1  # iOS simul
 | `API_BASE_URL` | `http://10.0.2.2:8000/api/v1` | Backend API base URL. Use HTTPS for staging and production. |
 | `NATIVE_CHECKOUT` | `false` | Reserved flag for in-app Razorpay checkout. While it is off, **Recharge** opens the web portal. |
 
-Plain `http://` is allowed in Android **debug** builds only (`android/app/src/debug/AndroidManifest.xml`). Release builds require HTTPS. iOS blocks plain HTTP except to `localhost` on the simulator.
+Plain `http://` is allowed in Android **debug** builds only (`android/app/src/debug/AndroidManifest.xml`). Release builds require HTTPS. iOS allows plain HTTP only to `localhost` and local-network addresses (for development).
 
 ## Build for iPhone (macOS)
 
