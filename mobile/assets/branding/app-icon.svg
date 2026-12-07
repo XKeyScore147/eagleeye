@@ -6,7 +6,7 @@
  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  <clipPath id="ec"><path d="M175 610 L392.0 404.1 A215 215 0 1 1 439.4 750.0 Z"/></clipPath>
 </defs>
-<rect width="1024" height="1024" fill="url(#bg)"/><g transform="translate(-30 -40)">
+<rect width="1024" height="1024" fill="url(#bg)"/><g transform="translate(95 40) scale(0.80)"><g transform="translate(-30 -40)">
 <g fill="none" stroke="#1B3B5E" stroke-width="3" opacity="0.65"><circle cx="540" cy="560" r="320"/><circle cx="540" cy="560" r="420"/><circle cx="540" cy="560" r="520"/></g>
 <!-- falcon stripe behind eye -->
 <path d="M690 715 C 740 790, 770 870, 760 975 C 735 880, 690 810, 615 755 Z" fill="url(#cy)" filter="url(#glow)"/>
@@ -24,4 +24,4 @@
 <!-- brow ridge: occlude top of eye, then blade -->
 <path d="M90 470 C 300 300, 650 250, 960 300 L 960 120 L 90 120 Z" fill="none"/>
 <path d="M95 455 C 300 330, 620 300, 955 285 C 760 370, 560 390, 330 470 C 250 495, 170 500, 95 455 Z" fill="url(#cy)" filter="url(#glow)"/>
-</g></svg>
+</g></g><text x="512" y="905" text-anchor="middle" font-family="Inter Display, Inter" font-weight="800" font-size="118" letter-spacing="6"><tspan fill="#E6F1FF">EAGLE</tspan><tspan fill="#00E7F0">EYE</tspan></text></svg>
