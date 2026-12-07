@@ -24,13 +24,16 @@ class AppServiceProvider extends ServiceProvider
         // Chosen at send time from Notifications → OTP & Email delivery (falling back to .env).
         $this->app->singleton(SmsSender::class, ConfiguredMobileSender::class);
         $this->app->singleton(EmailSender::class, ConfiguredEmailSender::class);
-        $this->app->singleton(RazorpayGateway::class, fn () => config('services.razorpay.mode') === 'live'
+        // Not a singleton: a mode change under Settings → Payments applies to the next request.
+        $this->app->bind(RazorpayGateway::class, fn () => config('services.razorpay.mode') === 'live'
             ? new LiveRazorpayGateway
             : new FakeRazorpayGateway);
     }
 
     public function boot(): void
     {
+        \App\Services\Payments\PaymentSettings::apply();
+
         Relation::enforceMorphMap([
             'user' => \App\Models\User::class,
             'admin' => \App\Models\Admin::class,

@@ -84,6 +84,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('delivery', [Admin\DeliveryController::class, 'save'])->name('delivery.save');
             Route::post('delivery/test', [Admin\DeliveryController::class, 'test'])->middleware('throttle:10,1')->name('delivery.test');
         });
+        Route::middleware('admin.can:settings.manage')->prefix('settings')->name('settings.')->group(function () {
+            Route::get('general', [Admin\GeneralSettingsController::class, 'index'])->name('general');
+            Route::post('general', [Admin\GeneralSettingsController::class, 'save'])->name('general.save');
+            Route::get('payments', [Admin\PaymentSettingsController::class, 'index'])->name('payments');
+            Route::post('payments', [Admin\PaymentSettingsController::class, 'save'])->name('payments.save');
+            Route::post('payments/test', [Admin\PaymentSettingsController::class, 'test'])->middleware('throttle:10,1')->name('payments.test');
+        });
         Route::get('audit', [Admin\AuditController::class, 'index'])->middleware('admin.can:audit.view')->name('audit.index');
     });
 });

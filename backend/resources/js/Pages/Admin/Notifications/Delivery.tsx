@@ -1,6 +1,7 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { Mail, MessageCircle } from 'lucide-react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import SettingsTabs from '@/Components/SettingsTabs';
 import { Alert, Badge, Button, Card, Field, Input, Mono, Select, Textarea } from '@/Components/ui';
 
 type Settings = {
@@ -42,7 +43,8 @@ export default function Delivery({ settings }: { settings: Settings }) {
     const isHttp = d.mobile_driver === 'whatsapp_http' || d.mobile_driver === 'sms_http';
 
     return (
-        <AdminLayout title="OTP & Email delivery">
+        <AdminLayout title="Settings">
+            <SettingsTabs />
             <form onSubmit={save} className="space-y-6">
                 {(d.email_driver === 'log' || d.mobile_driver === 'log') && (
                     <Alert tone="amber" title="Some messages are not delivered yet">

@@ -59,7 +59,7 @@ class Admin extends Authenticatable
         if ($this->role === self::ROLE_SUPER) {
             return array_values(array_unique(array_merge(
                 ...array_values(self::PERMISSIONS),
-                ...[['audit.view', 'notifications.manage', 'admins.manage']],
+                ...[['audit.view', 'notifications.manage', 'admins.manage', 'settings.manage']],
             )));
         }
 

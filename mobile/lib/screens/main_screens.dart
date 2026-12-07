@@ -119,6 +119,17 @@ class _HomeTabState extends State<HomeTab> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.all(16), children: [
+        if (SessionScope.of(context).settings?.notice case final notice?) ...[
+          EeCard(
+            padding: const EdgeInsets.all(14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.campaign_outlined, color: Ee.cyan, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text(notice)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+        ],
         AngledPanel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('AVAILABLE BALANCE', style: TextStyle(color: Ee.muted, fontSize: 11.5, letterSpacing: 1.6)),

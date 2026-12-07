@@ -63,6 +63,10 @@ class AppSettings {
           .map((e) => e.toString())
           .toList();
   String get rechargeUrl => j['recharge']?['web_url']?.toString() ?? '';
+  bool get registrationsOpen => j['registrations_open'] != false;
+  String? get notice => (j['notice'] as String?)?.trim().isEmpty ?? true ? null : j['notice'] as String;
+  String? get supportEmail => j['support']?['email'] as String?;
+  String? get supportPhone => j['support']?['phone'] as String?;
 }
 
 class ContactState {

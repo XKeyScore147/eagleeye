@@ -40,11 +40,17 @@ class AuthController extends Controller
                 'web_url' => url('/wallet'),
                 'mobile_checkout_enabled' => config('eagleeye.recharge.mobile_checkout_enabled'),
             ],
+            'registrations_open' => (bool) \App\Support\GeneralSettings::get('registrations_open'),
+            'notice' => \App\Support\GeneralSettings::get('customer_notice') ?: null,
+            'support' => ['email' => \App\Support\GeneralSettings::get('support_email') ?: null, 'phone' => \App\Support\GeneralSettings::get('support_phone') ?: null],
         ]);
     }
 
     public function register(Request $request)
     {
+        if (! \App\Support\GeneralSettings::get('registrations_open')) {
+            throw new \App\Support\ApiError('registrations_closed', (string) \App\Support\GeneralSettings::get('registrations_closed_message'), 403);
+        }
         $request->merge(['mobile' => Phone::normalize($request->input('mobile')) ?? $request->input('mobile'), 'email' => mb_strtolower(trim((string) $request->input('email')))]);
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],

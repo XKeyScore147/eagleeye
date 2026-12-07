@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Activity, BadgeCheck, Send, TrendingUp, Bell, Code2, CreditCard, LayoutDashboard, LogOut, Menu, ScrollText, Users, X } from 'lucide-react';
+import { Activity, BadgeCheck, Settings, TrendingUp, Bell, Code2, CreditCard, LayoutDashboard, LogOut, Menu, ScrollText, Users, X } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { EagleMark } from '@/Components/Brand';
 import Flash from '@/Components/Flash';
@@ -16,7 +16,7 @@ const items = [
     { href: '/admin/profit', label: 'Profit & Loss', icon: TrendingUp, perm: 'payments.manage' },
     { href: '/admin/payments', label: 'Payments', icon: CreditCard, perm: 'payments.manage' },
     { href: '/admin/notifications', label: 'Notifications', icon: Bell, perm: 'notifications.manage' },
-    { href: '/admin/delivery', label: 'OTP & Email', icon: Send, perm: 'notifications.manage' },
+    { href: '/admin/settings/payments', label: 'Settings', icon: Settings, perm: 'settings.manage', also: ['/admin/delivery', '/admin/settings', '/admin/team'] },
     { href: '/admin/audit', label: 'Audit Logs', icon: ScrollText, perm: 'audit.view' },
 ];
 
@@ -34,7 +34,7 @@ export default function AdminLayout({ title, children, actions }: { title: strin
                 <span className="font-display text-sm font-bold tracking-widest">EAGLE<span className="text-ee-cyan">EYE</span> <span className="font-normal text-ee-faint">ADMIN</span></span>
             </Link>
             {visible.map((i) => {
-                const active = i.exact ? url === i.href : url.startsWith(i.href);
+                const active = i.exact ? url === i.href : [i.href, ...('also' in i ? i.also ?? [] : [])].some((h) => url.startsWith(h));
                 return (
                     <Link key={i.href} href={i.href} aria-current={active ? 'page' : undefined}
                         className={cx('flex items-center gap-2.5 rounded-ee px-2.5 py-2 text-sm', active ? 'bg-ee-cyan/10 text-ee-cyan' : 'text-ee-muted hover:bg-ee-raised hover:text-ee-text')}>

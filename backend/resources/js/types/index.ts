@@ -96,7 +96,7 @@ export type Paginated<T> = {
 };
 
 export type SharedProps = {
-    app: { name: string; razorpay_mode: string; environment: string; verification_environment?: string | null };
+    app: { name: string; razorpay_mode: string; environment: string; verification_environment?: string | null; notice?: string | null; support?: { email: string | null; phone: string | null } };
     admin: { id: number; name: string; email: string; role: string; permissions: string[] } | null;
     user: { id: number; name: string; email: string; status: string; status_label: string } | null;
     flash: { success?: string | null; error?: string | null };

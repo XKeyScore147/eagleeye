@@ -166,6 +166,18 @@ class _AccountScreenState extends State<AccountScreen> {
               ]),
             ),
           ],
+          if (s?.supportEmail != null || s?.supportPhone != null) ...[
+            const SizedBox(height: 16),
+            const SectionTitle('Help'),
+            EeCard(
+              padding: EdgeInsets.zero,
+              child: Column(children: [
+                if (s?.supportEmail case final email?) ListTile(leading: const Icon(Icons.mail_outline), title: const Text('Email support'), subtitle: Text(email), onTap: () => launchUrl(Uri.parse('mailto:$email'))),
+                if (s?.supportEmail != null && s?.supportPhone != null) const Divider(),
+                if (s?.supportPhone case final phone?) ListTile(leading: const Icon(Icons.phone_outlined), title: const Text('Call or WhatsApp'), subtitle: Text(phone), onTap: () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}'))),
+              ]),
+            ),
+          ],
           const SizedBox(height: 16),
           const SectionTitle('Legal'),
           EeCard(

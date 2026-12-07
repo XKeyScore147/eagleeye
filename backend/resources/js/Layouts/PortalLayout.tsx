@@ -14,7 +14,7 @@ const nav = [
 ];
 
 export default function PortalLayout({ title, children }: { title: string; children: ReactNode }) {
-    const { user } = usePage<SharedProps>().props;
+    const { user, app } = usePage<SharedProps>().props;
     const url = usePage().url.split('?')[0];
     const [menu, setMenu] = useState(false);
 
@@ -56,8 +56,16 @@ export default function PortalLayout({ title, children }: { title: string; child
                 </div>
             </header>
             <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+                {app.notice && <div role="status" className="mb-4 whitespace-pre-line rounded-ee border border-ee-cyan/40 bg-ee-cyan/5 px-4 py-3 text-sm">{app.notice}</div>}
                 <Flash />
                 {children}
+                {(app.support?.email || app.support?.phone) && (
+                    <p className="mt-10 mb-16 text-center text-xs text-ee-muted md:mb-0">
+                        Need help? {app.support.email && <a className="text-ee-cyan hover:underline" href={`mailto:${app.support.email}`}>{app.support.email}</a>}
+                        {app.support.email && app.support.phone && ' · '}
+                        {app.support.phone && <a className="text-ee-cyan hover:underline" href={`tel:${app.support.phone.replace(/[^\d+]/g, '')}`}>{app.support.phone}</a>}
+                    </p>
+                )}
             </main>
             {/* Mobile web: same four destinations as the app's bottom tabs. */}
             <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-ee-border bg-ee-bg/95 backdrop-blur md:hidden" aria-label="Primary">
