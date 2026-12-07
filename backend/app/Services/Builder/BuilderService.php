@@ -197,6 +197,168 @@ class BuilderService
         return $draft->fresh();
     }
 
+    /** Every section a setup file may hold, in the draft's own field names. */
+    public const SETUP_SECTIONS = ['request_config', 'form_schema', 'response_schema', 'outcome_rules', 'consent'];
+
+    /**
+     * Apply a setup file to a draft. Sections present replace the draft's; sections left out are kept,
+     * so a file with only "response_schema" and "outcome_rules" leaves the imported cURL request alone.
+     * Secrets never travel in a setup file: they stay in the credential, referenced as {{credential.key}}.
+     *
+     * @return array{version: VerificationCheckVersion, applied: list<string>, warnings: list<string>}
+     */
+    public function importSetup(VerificationCheckVersion $draft, array $setup, Admin $admin): array
+    {
+        $this->assertDraft($draft);
+        $errors = [];
+        $data = [];
+        foreach (self::SETUP_SECTIONS as $section) {
+            if (array_key_exists($section, $setup)) {
+                if (! is_array($setup[$section])) {
+                    $errors[] = "\"$section\" must be an object or a list.";
+
+                    continue;
+                }
+                $data[$section] = $setup[$section];
+            }
+        }
+        $price = $setup['price_rupees'] ?? null;
+        if ($price !== null && (! is_numeric($price) || $price < 0 || $price > 100000)) {
+            $errors[] = '"price_rupees" must be a number from 0 to 100000.';
+        }
+        if ($data === [] && $price === null) {
+            $errors[] = 'The file has none of: '.implode(', ', self::SETUP_SECTIONS).', price_rupees.';
+        }
+
+        if (isset($data['request_config'])) {
+            $cfg = $data['request_config'];
+            if (! in_array($cfg['method'] ?? 'POST', ['GET', 'POST', 'PUT', 'PATCH'], true)) {
+                $errors[] = 'request_config.method must be GET, POST, PUT or PATCH.';
+            }
+            if (! empty($cfg['url']) && ! str_starts_with((string) $cfg['url'], 'https://')) {
+                $errors[] = 'request_config.url must start with https://.';
+            }
+            if (isset($cfg['timeout_seconds']) && (! is_int($cfg['timeout_seconds']) || $cfg['timeout_seconds'] < 1 || $cfg['timeout_seconds'] > config('eagleeye.provider_http.max_timeout_seconds'))) {
+                $errors[] = 'request_config.timeout_seconds must be 1 to '.config('eagleeye.provider_http.max_timeout_seconds').'.';
+            }
+            foreach ($this->literalSecrets($cfg) as $where) {
+                $errors[] = "request_config $where holds a literal value. Put secrets in the credential and write {{credential.name}}, and customer data as {{input.key}}.";
+            }
+        }
+        foreach ($data['outcome_rules'] ?? [] as $i => $rule) {
+            $n = $i + 1;
+            if (! is_array($rule) || ! in_array($rule['outcome'] ?? null, ['verified', 'no_match', 'failed'], true)) {
+                $errors[] = "Rule #$n: outcome must be verified, no_match or failed.";
+
+                continue;
+            }
+            if (! in_array($rule['match'] ?? 'all', ['all', 'any'], true)) {
+                $errors[] = "Rule #$n: match must be all or any.";
+            }
+            if (empty($rule['conditions']) || ! is_array($rule['conditions'])) {
+                $errors[] = "Rule #$n has no conditions.";
+
+                continue;
+            }
+            foreach ($rule['conditions'] as $c) {
+                if (! is_array($c) || ! is_string($c['path'] ?? null) || ! in_array($c['op'] ?? '', OutcomeEvaluator::OPS, true)) {
+                    $errors[] = "Rule #$n: each condition needs a path and an op (".implode(', ', OutcomeEvaluator::OPS).').';
+                    break;
+                }
+            }
+        }
+        if (isset($data['outcome_rules']) && count($data['outcome_rules']) > 20) {
+            $errors[] = 'At most 20 outcome rules.';
+        }
+        foreach ([...($data['response_schema']['fields'] ?? []), ...array_merge(...array_map(fn ($r) => $r['columns'] ?? [], $data['response_schema']['repeatables'] ?? []))] as $f) {
+            if (! is_array($f) || ! is_string($f['path'] ?? null) || $f['path'] === '') {
+                $errors[] = 'Every field to show needs a "path".';
+                break;
+            }
+            if (isset($f['format']) && ! in_array($f['format'], ResultMapper::FORMATS, true)) {
+                $errors[] = "Unknown format \"{$f['format']}\" (use ".implode(', ', ResultMapper::FORMATS).').';
+            }
+            if (isset($f['mask']) && ! in_array($f['mask'], ResultMapper::MASKS, true)) {
+                $errors[] = "Unknown mask \"{$f['mask']}\" (use ".implode(', ', ResultMapper::MASKS).').';
+            }
+        }
+        if (isset($data['form_schema'])) {
+            if (count($data['form_schema']['fields'] ?? []) > 20) {
+                $errors[] = 'At most 20 form fields.';
+            }
+            $errors = [...$errors, ...(new FormSchema($data['form_schema']))->validateDefinition()];
+        }
+        if ($errors !== []) {
+            throw new ApiError('invalid_setup', 'The setup file has problems. Nothing was changed.', 422, ['problems' => array_values(array_unique($errors))]);
+        }
+
+        // Keys this draft's own fields need get sensible defaults.
+        if (isset($data['response_schema'])) {
+            $data['response_schema'] += ['reference_path' => null, 'fields' => [], 'repeatables' => []];
+            foreach ($data['response_schema']['fields'] as $i => $f) {
+                $data['response_schema']['fields'][$i] = $f + ['key' => Str::slug(Str::afterLast(str_replace(['[', ']', "'"], '.', $f['path']), '.'), '_') ?: 'field_'.$i, 'label' => Str::headline(Str::afterLast($f['path'], '.')), 'format' => 'text', 'mask' => 'none'];
+            }
+        }
+        foreach ($data['outcome_rules'] ?? [] as $i => $rule) {
+            $data['outcome_rules'][$i] = $rule + ['match' => 'all'];
+        }
+
+        DB::transaction(function () use ($draft, $data, $price) {
+            if ($data !== []) {
+                $draft->update($data);
+            }
+            if ($price !== null) {
+                $draft->check->update(['default_price_paise' => (int) round((float) $price * 100)]);
+            }
+        });
+        $applied = array_keys($data);
+        if ($price !== null) {
+            $applied[] = 'price_rupees';
+        }
+        Audit::record('check.setup_imported', $draft->check, ['version' => $draft->version, 'sections' => $applied]);
+
+        $warnings = [];
+        foreach (array_diff(self::SETUP_SECTIONS, $applied) as $kept) {
+            $warnings[] = "$kept was not in the file and was left as it was.";
+        }
+
+        return ['version' => $draft->fresh(), 'applied' => $applied, 'warnings' => $warnings];
+    }
+
+    /** The draft as a setup file: everything except secrets, which stay in the credential. */
+    public function exportSetup(VerificationCheckVersion $v): array
+    {
+        return [
+            'eagleeye_setup' => 1,
+            'check' => $v->check->name,
+            'price_rupees' => round($v->check->default_price_paise / 100, 2),
+        ] + array_map(fn ($s) => $v->{$s} ?? [], array_combine(self::SETUP_SECTIONS, self::SETUP_SECTIONS));
+    }
+
+    /** Places in a request config where a secret-looking key has a literal value instead of a placeholder. */
+    private function literalSecrets(array $cfg): array
+    {
+        $found = [];
+        $walk = function (mixed $node, string $where) use (&$walk, &$found) {
+            if (! is_array($node)) {
+                return;
+            }
+            foreach ($node as $k => $v) {
+                $here = "$where.$k";
+                if (is_array($v)) {
+                    $walk($v, $here);
+                } elseif (is_string($k) && is_string($v) && trim($v) !== '' && ! str_contains($v, '{{') && Redactor::keyIsSensitive($k)) {
+                    $found[] = $here;
+                }
+            }
+        };
+        foreach (['headers', 'query', 'body'] as $part) {
+            $walk($cfg[$part] ?? [], $part);
+        }
+
+        return $found;
+    }
+
     /**
      * Run the draft against a pasted sample response or a live/mock provider call.
      * Everything returned to the browser is redacted.

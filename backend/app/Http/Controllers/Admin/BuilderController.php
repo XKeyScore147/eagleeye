@@ -14,6 +14,7 @@ use App\Services\Verification\ResultMapper;
 use App\Support\Audit;
 use App\Support\Money;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class BuilderController extends Controller
@@ -120,6 +121,21 @@ class BuilderController extends Controller
         $v = $this->builder->saveDraft($version, $data);
 
         return response()->json(['version' => $this->presentVersion($v), 'problems' => $this->builder->validate($v)]);
+    }
+
+    public function importSetup(Request $request, VerificationCheckVersion $version)
+    {
+        $request->validate(['setup' => ['required', 'array']]);
+        $result = $this->builder->importSetup($version, $request->input('setup'), $request->user('admin'));
+
+        return response()->json(['version' => $this->presentVersion($result['version']), 'applied' => $result['applied'], 'warnings' => $result['warnings'], 'problems' => $this->builder->validate($result['version']), 'price' => Money::format((int) $version->check->fresh()->default_price_paise)]);
+    }
+
+    public function exportSetup(VerificationCheckVersion $version)
+    {
+        $name = Str::slug($version->check->slug).'-v'.$version->version.'-setup.json';
+
+        return response()->json($this->builder->exportSetup($version), 200, ['Content-Disposition' => 'attachment; filename="'.$name.'"'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
     public function test(Request $request, VerificationCheckVersion $version)

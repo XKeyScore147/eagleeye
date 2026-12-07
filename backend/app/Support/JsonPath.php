@@ -5,6 +5,9 @@ namespace App\Support;
 /**
  * Minimal JSON path resolver used by the response builder and outcome rules.
  * Supports "$.data.result.name", "data.items[0].code", "data.items[*].code".
+ *
+ * For providers whose responses change shape, a path can list alternatives separated by " | ":
+ * "$.data.pan_number | $.result.pan | $.pan" resolves to the first one that is present and not null.
  */
 final class JsonPath
 {
@@ -12,6 +15,18 @@ final class JsonPath
 
     public static function get(mixed $data, string $path): mixed
     {
+        if (str_contains($path, '|')) {
+            $found = self::MISSING;
+            foreach (explode('|', $path) as $alt) {
+                $v = self::get($data, trim($alt));
+                if ($v !== self::MISSING && $v !== null) {
+                    return $v;
+                }
+                $found = $v === null ? null : $found;
+            }
+
+            return $found;
+        }
         $segments = self::segments($path);
         $current = [$data];
         $wildcard = false;

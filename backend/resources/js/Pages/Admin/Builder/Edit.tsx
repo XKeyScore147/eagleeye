@@ -1,11 +1,11 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, History, Play, Plus, Rocket, Save, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Download, FileJson, History, Play, Plus, Rocket, Save, Trash2, Upload, Wand2 } from 'lucide-react';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import CheckIcon from '@/Components/CheckIcon';
 import DynamicForm from '@/Components/DynamicForm';
 import MobileFrame from '@/Components/MobileFrame';
-import ResponseExplorer, { ExplorerField, ExplorerRule, ExplorerSchema, ExplorerTable } from '@/Components/ResponseExplorer';
+import ResponseExplorer, { ExplorerField, ExplorerRule, ExplorerSchema, ExplorerTable, ruleText, suggest, suggestedRules } from '@/Components/ResponseExplorer';
 import { OutcomeHeader, ResultFields } from '@/Components/ResultView';
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Mono, Select, Table, Tabs, Td, Textarea, cx } from '@/Components/ui';
 import { adminApi, apiError } from '@/lib/api';
@@ -79,6 +79,7 @@ export default function Edit(props: Props) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [paths, setPaths] = useState<string[]>([]);
+    const [setupOpen, setSetupOpen] = useState(false);
     const readOnly = !draft || draft.status !== 'draft';
 
     useEffect(() => { setDraft(clone(version)); setProblems(props.problems); setDirty(false); }, [version?.id, version?.status]);
@@ -124,9 +125,12 @@ export default function Edit(props: Props) {
             <div className="flex items-center gap-2">
                 {draft && <Badge tone={draft.status === 'draft' ? 'amber' : draft.status === 'published' ? 'green' : 'neutral'}>v{draft.version} · {draft.status}</Badge>}
                 {dirty && <span className="text-xs text-ee-amber">Unsaved changes</span>}
+                {draft && <Button size="sm" variant="ghost" onClick={() => setSetupOpen(true)}><FileJson className="size-4" />Setup file</Button>}
                 {!readOnly && <Button size="sm" variant="secondary" onClick={save} loading={saving}><Save className="size-4" />Save draft</Button>}
             </div>
         }>
+            {draft && <SetupFileModal open={setupOpen} onClose={() => setSetupOpen(false)} draft={draft} readOnly={readOnly} dirty={dirty} save={save}
+                onImported={(v, p) => { setDraft(v); setProblems(p); setDirty(false); router.reload({ only: ['check', 'problems', 'versions'] }); }} />}
             <Link href="/admin/api-builder" className="mb-4 inline-flex items-center gap-1 text-sm text-ee-muted hover:text-ee-cyan"><ArrowLeft className="size-4" />All checks</Link>
             {readOnly && draft && (
                 <Alert tone="cyan" title={`Viewing published version ${draft.version}`}>
@@ -153,7 +157,7 @@ export default function Edit(props: Props) {
                     {draft && step === 'form' && <FormStep draft={draft} readOnly={readOnly} types={meta.field_types} masks={meta.masks} update={update} />}
                     {draft && step === 'response' && <ResponseStep draft={draft} readOnly={readOnly} paths={paths} formats={meta.formats} masks={meta.masks} ops={meta.ops} update={update} onGoToTest={() => setStep('test')} />}
                     {draft && step === 'outcomes' && <OutcomeStep draft={draft} readOnly={readOnly} paths={paths} ops={meta.ops} update={update} />}
-                    {draft && step === 'test' && <TestStep draft={draft} defaultEnv={meta.environment} beforeRun={save} onPaths={(p) => setPaths((old) => Array.from(new Set([...old, ...p])).sort())}
+                    {draft && step === 'test' && <TestStep draft={draft} update={update} readOnly={readOnly} defaultEnv={meta.environment} beforeRun={save} onPaths={(p) => setPaths((old) => Array.from(new Set([...old, ...p])).sort())}
                         onResponse={(entry, saveAs) => setDraft((d) => d && ({ ...d, sample_responses: { ...(d.sample_responses ?? {}), latest: entry, ...(saveAs ? { [saveAs]: entry } : {}) } }))}
                         onNext={() => setStep('response')} />}
                     {step === 'publish' && <PublishStep check={check} draft={draft} problems={problems} versions={versions} dirty={dirty} save={save} />}
@@ -574,7 +578,7 @@ function JsonBlock({ title, value, defaultOpen = false }: { title: ReactNode; va
     );
 }
 
-function TestStep({ draft, defaultEnv, beforeRun, onPaths, onResponse, onNext }: { draft: Version; defaultEnv: string; beforeRun: () => Promise<boolean>; onPaths: (p: string[]) => void; onResponse: (entry: { status: number; body: Json; saved_at: string; source?: string }, saveAs: string | null) => void; onNext: () => void }) {
+function TestStep({ draft, update, readOnly, defaultEnv, beforeRun, onPaths, onResponse, onNext }: { draft: Version; update: (fn: (d: Version) => void) => void; readOnly: boolean; defaultEnv: string; beforeRun: () => Promise<boolean>; onPaths: (p: string[]) => void; onResponse: (entry: { status: number; body: Json; saved_at: string; source?: string }, saveAs: string | null) => void; onNext: () => void }) {
     const [env, setEnv] = useState(defaultEnv === 'production' ? 'test' : defaultEnv);
     const [mode, setMode] = useState<'live' | 'paste'>('live');
     const [inputs, setInputs] = useState<Record<string, unknown>>({});
@@ -585,12 +589,23 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onResponse, onNext }:
     const [res, setRes] = useState<TestResult | null>(null);
     const [err, setErr] = useState<string | null>(null);
     const fields = (draft.form_schema?.fields ?? []) as FormField[];
+    const [replaced, setReplaced] = useState(false);
+    const rules = (draft.outcome_rules ?? []) as ExplorerRule[];
+    const fix = res?.evaluation?.failure_code === 'unrecognized_response' && rules.length > 0 && res.response?.body && typeof res.response.body === 'object' ? suggest(res.response.body) : null;
+    const fixRules = fix ? suggestedRules(fix) : [];
 
     const run = async () => {
+        setReplaced(false);
         setErr(null);
         if (!(await beforeRun())) return;
         let sample = null;
-        if (mode === 'paste') { try { sample = { status: Number(pasteStatus), body: JSON.parse(paste) }; } catch { setErr('The pasted response is not valid JSON.'); return; } }
+        if (mode === 'paste') {
+            // JSON is parsed here; XML (or anything else) goes as text and the server reads it.
+            try { sample = { status: Number(pasteStatus), body: JSON.parse(paste) }; } catch {
+                if (!paste.trim().startsWith('<')) { setErr('The pasted response is neither valid JSON nor XML.'); return; }
+                sample = { status: Number(pasteStatus), body: paste };
+            }
+        }
         setBusy(true);
         try {
             const { data } = await adminApi.post(`/admin/api-builder/versions/${draft.id}/test`, { inputs, sample_response: sample, environment: env, save_as: saveAs || null });
@@ -617,7 +632,7 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onResponse, onNext }:
                     ) : (
                         <div className="grid gap-4 sm:grid-cols-[120px_minmax(0,1fr)]">
                             <Field label="HTTP status" htmlFor="ps"><Input id="ps" inputMode="numeric" value={pasteStatus} onChange={(e) => setPasteStatus(e.target.value)} /></Field>
-                            <Field label="Response body (JSON)" htmlFor="pb"><Textarea id="pb" rows={10} className="font-mono text-xs" spellCheck={false} value={paste} onChange={(e) => setPaste(e.target.value)} /></Field>
+                            <Field label="Response body (JSON or XML)" htmlFor="pb"><Textarea id="pb" rows={10} className="font-mono text-xs" spellCheck={false} value={paste} onChange={(e) => setPaste(e.target.value)} /></Field>
                         </div>
                     )}
                 </div>
@@ -651,7 +666,21 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onResponse, onNext }:
                             <Info label="Time" value={res.source !== 'sample' && res.response?.duration_ms != null ? `${res.response.duration_ms} ms` : '—'} />
                         </div>
                     )}
-                    {res.evaluation?.diagnostic != null && (draft.outcome_rules ?? []).length > 0 && <p className="mb-4 text-sm text-ee-muted">{res.evaluation.failure_code && <Mono>{res.evaluation.failure_code}</Mono>} {diagnosticText(res.evaluation.diagnostic)}.{res.evaluation.failure_code === 'unrecognized_response' && ' None of your outcome rules matched this response. Adjust them in Outcome rules.'}{res.evaluation.matched_rule != null && ` (rule #${res.evaluation.matched_rule + 1})`}</p>}
+                    {fixRules.length > 0 && !readOnly && (
+                        <div className="mb-4 rounded-ee border border-ee-amber/40 bg-ee-amber/10 p-4">
+                            <p className="font-display font-semibold text-ee-amber">{replaced ? 'Rules replaced. Run the test again to confirm.' : 'Your outcome rules don\'t fit this response'}</p>
+                            {!replaced && <>
+                                <ul className="mt-2 space-y-1 text-sm">
+                                    <li><span className="text-ee-muted">You have:</span> {rules.map((r) => `${r.outcome === 'verified' ? 'Verified' : r.outcome === 'no_match' ? 'No Match' : 'Failed'} when ${ruleText(r)}`).join('; ')}</li>
+                                    <li><span className="text-ee-muted">Suggested:</span> {fixRules.map((r) => `${r.outcome === 'verified' ? 'Verified' : 'No Match'} when ${ruleText(r)}`).join('; ')}</li>
+                                </ul>
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                    <Button onClick={() => { update((d) => { d.outcome_rules = fixRules as Rule[]; }); setReplaced(true); }}><Wand2 className="size-4" />Use suggested rules</Button>
+                                </div>
+                            </>}
+                        </div>
+                    )}
+                    {res.evaluation?.diagnostic != null && (draft.outcome_rules ?? []).length > 0 && !(fixRules.length > 0 && !readOnly) && <p className="mb-4 text-sm text-ee-muted">{res.evaluation.failure_code && <Mono>{res.evaluation.failure_code}</Mono>} {diagnosticText(res.evaluation.diagnostic)}.{res.evaluation.failure_code === 'unrecognized_response' && ' None of your outcome rules matched this response. Adjust them in Outcome rules.'}{res.evaluation.matched_rule != null && ` (rule #${res.evaluation.matched_rule + 1})`}</p>}
                     {res.result_preview && (res.result_preview.fields.length > 0 || res.result_preview.rows.length > 0) && <div className="mb-4"><ResultFields fields={res.result_preview.fields} rows={res.result_preview.rows} /></div>}
                     <div className="space-y-2">
                         <JsonBlock title={<>Request sent <span className="text-ee-faint">(secrets masked)</span></>} value={res.request_preview} />
@@ -662,6 +691,74 @@ function TestStep({ draft, defaultEnv, beforeRun, onPaths, onResponse, onNext }:
         </div>
     );
 }
+/* ───────────── Setup file: import / export everything but secrets ───────────── */
+const SETUP_EXAMPLE = `{
+  "price_rupees": 5,
+  "response_schema": {
+    "fields": [
+      { "path": "$.data.name", "label": "Name" },
+      { "path": "$.data.pan_number | $.result.pan", "label": "PAN", "format": "uppercase", "mask": "first2last2" }
+    ]
+  },
+  "outcome_rules": [
+    { "outcome": "verified", "conditions": [{ "path": "$.status", "op": "equals", "value": true }, { "path": "$.data.pan_number", "op": "exists" }] },
+    { "outcome": "no_match", "conditions": [{ "path": "$.status", "op": "equals", "value": true }, { "path": "$.data.pan_number", "op": "missing" }] }
+  ]
+}`;
+
+function SetupFileModal({ open, onClose, draft, readOnly, dirty, save, onImported }: { open: boolean; onClose: () => void; draft: Version; readOnly: boolean; dirty: boolean; save: () => Promise<boolean>; onImported: (v: Version, problems: string[]) => void }) {
+    const [text, setText] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [errs, setErrs] = useState<string[]>([]);
+    const [done, setDone] = useState<{ applied: string[]; warnings: string[]; problems: string[] } | null>(null);
+    const fileRef = useRef<HTMLInputElement>(null);
+    const labels: Record<string, string> = { request_config: 'Request', form_schema: 'Form', response_schema: 'What to show', outcome_rules: 'Outcome rules', consent: 'Consent', price_rupees: 'Price' };
+
+    const download = async () => {
+        if (dirty && !(await save())) return;
+        window.location.href = `/admin/api-builder/versions/${draft.id}/setup`;
+    };
+    const submit = async () => {
+        setErrs([]); setDone(null);
+        let setup: Json;
+        try { setup = JSON.parse(text); } catch { setErrs(['This is not valid JSON.']); return; }
+        if (!setup || typeof setup !== 'object' || Array.isArray(setup)) { setErrs(['The file must be a JSON object.']); return; }
+        if (dirty && !(await save())) return;
+        setBusy(true);
+        try {
+            const { data } = await adminApi.post(`/admin/api-builder/versions/${draft.id}/setup`, { setup });
+            setDone({ applied: data.applied, warnings: data.warnings, problems: data.problems });
+            onImported(data.version, data.problems);
+        } catch (e) {
+            const err = apiError(e);
+            setErrs(err.details?.problems ?? [err.message]);
+        } finally { setBusy(false); }
+    };
+
+    return (
+        <Modal open={open} onClose={onClose} title="Setup file" footer={<><Button variant="ghost" onClick={onClose}>Close</Button>{!readOnly && <Button loading={busy} disabled={!text.trim()} onClick={submit}><Upload className="size-4" />Import</Button>}</>}>
+            <div className="space-y-4 text-sm">
+                <p className="text-ee-muted">A setup file holds this check's request, form, what to show, outcome rules and price as JSON. Sections you include replace the draft's; sections you leave out stay as they are. Secrets never go in it: they stay in the credential as <Mono>{'{{credential.name}}'}</Mono>.</p>
+                <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" size="sm" onClick={download}><Download className="size-4" />Download this setup</Button>
+                    {!readOnly && <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()}><Upload className="size-4" />Choose a .json file</Button>}
+                    {!readOnly && <Button variant="ghost" size="sm" onClick={() => setText(SETUP_EXAMPLE)}>Insert example</Button>}
+                    <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); e.target.value = ''; }} />
+                </div>
+                {readOnly ? <Alert tone="cyan">Create a draft to import a setup file.</Alert> : (
+                    <Field label="Setup JSON" htmlFor="setup-json"><Textarea id="setup-json" rows={12} className="font-mono text-xs" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} placeholder='{ "response_schema": { … }, "outcome_rules": [ … ] }' /></Field>
+                )}
+                {errs.length > 0 && <Alert tone="rose" title="Nothing was changed"><ul className="list-disc pl-5">{errs.map((x, i) => <li key={i}>{x}</li>)}</ul></Alert>}
+                {done && (
+                    <Alert tone="green" title={`Imported: ${done.applied.map((a) => labels[a] ?? a).join(', ')}`}>
+                        {done.problems.length > 0 ? <>Still to do before publishing:<ul className="list-disc pl-5">{done.problems.map((x, i) => <li key={i}>{x}</li>)}</ul></> : 'Ready to test and publish.'}
+                    </Alert>
+                )}
+            </div>
+        </Modal>
+    );
+}
+
 const Info = ({ label, value }: { label: string; value: string }) => <div className="rounded-ee border border-ee-border bg-ee-bg/60 p-3"><p className="text-xs text-ee-muted">{label}</p><p className="font-display font-medium">{value}</p></div>;
 
 /* ───────────── Step 8: publish & versions ───────────── */

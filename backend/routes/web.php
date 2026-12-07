@@ -51,6 +51,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('{check}/rollback/{version}', [Admin\BuilderController::class, 'rollback'])->name('rollback');
             Route::post('versions/{version}/import-curl', [Admin\BuilderController::class, 'importCurl'])->name('import');
             Route::put('versions/{version}', [Admin\BuilderController::class, 'saveDraft'])->name('versions.save');
+            Route::post('versions/{version}/setup', [Admin\BuilderController::class, 'importSetup'])->name('versions.setup.import');
+            Route::get('versions/{version}/setup', [Admin\BuilderController::class, 'exportSetup'])->name('versions.setup.export');
             Route::post('versions/{version}/test', [Admin\BuilderController::class, 'test'])->name('versions.test');
             Route::post('versions/{version}/preview', [Admin\BuilderController::class, 'preview'])->name('versions.preview');
             Route::post('versions/{version}/publish', [Admin\BuilderController::class, 'publish'])->name('versions.publish');

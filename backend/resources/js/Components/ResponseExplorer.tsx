@@ -106,6 +106,64 @@ export function suggest(body: Json): Suggestion | null {
     return { fields, flag, keyField: kf ? { path: kf.path, key: kf.key } : null };
 }
 
+/** The Verified / No Match rules a suggestion stands for. */
+export function suggestedRules(suggestion: Suggestion): ExplorerRule[] {
+    const out: ExplorerRule[] = [];
+    const verified: ExplorerRule['conditions'] = [];
+    if (suggestion.flag) verified.push({ path: suggestion.flag.path, op: 'equals', value: suggestion.flag.value });
+    if (suggestion.keyField) verified.push({ path: suggestion.keyField.path, op: 'exists' });
+    if (verified.length) out.push({ outcome: 'verified', match: 'all', conditions: verified });
+    // No Match only when the provider says "success" but the key value is absent; without a flag, errors could be charged.
+    if (suggestion.flag && suggestion.keyField) out.push({ outcome: 'no_match', match: 'all', conditions: [{ path: suggestion.flag.path, op: 'equals', value: suggestion.flag.value }, { path: suggestion.keyField.path, op: 'missing' }] });
+    return out;
+}
+
+/** Read a path such as $.data.items[0]['full name'], with " | " alternatives (first present wins). Mirrors App\\Support\\JsonPath. */
+export function getPath(body: Json, path: string): Json | undefined {
+    if (path.includes('|')) {
+        for (const alt of path.split('|')) { const v = getPath(body, alt.trim()); if (v !== undefined && v !== null) return v; }
+        return undefined;
+    }
+    const segs = path.trim().replace(/^\$\.?/, '').replace(/\[(\d+)\]/g, '.$1').replace(/\[['"]([^'"]+)['"]\]/g, '.$1').split('.').filter(Boolean);
+    let node: Json = body;
+    for (const sg of segs) {
+        if (node && typeof node === 'object' && sg in node) node = (node as Record<string, Json>)[sg];
+        else return undefined;
+    }
+    return node;
+}
+
+/** Does a rule match this body? Mirrors OutcomeEvaluator (used only to decide what to suggest). */
+export function ruleMatches(body: Json, rule: ExplorerRule): boolean {
+    if (!rule.conditions?.length) return false;
+    const norm = (v: Json) => (typeof v === 'boolean' ? String(v) : String(typeof v === 'object' && v !== null ? JSON.stringify(v) : v ?? '').trim().toLowerCase());
+    const res = rule.conditions.map((c) => {
+        const a = getPath(body, c.path);
+        const missing = a === undefined;
+        const list = Array.isArray(c.value) ? c.value : String(c.value ?? '').split(',').map((x) => x.trim());
+        switch (c.op) {
+            case 'exists': return !missing && a !== null;
+            case 'missing': return missing || a === null;
+            case 'equals': return !missing && norm(a) === norm(c.value);
+            case 'not_equals': return !missing && norm(a) !== norm(c.value);
+            case 'in': return !missing && list.map(norm).includes(norm(a));
+            case 'not_in': return !missing && !list.map(norm).includes(norm(a));
+            case 'truthy': return !missing && ['true', '1', 'yes', 'y'].includes(norm(a));
+            case 'falsy': return !missing && ['false', '0', 'no', 'n', ''].includes(norm(a));
+            case 'contains': return !missing && norm(a).includes(norm(c.value));
+            case 'matches': try { return !missing && new RegExp(String(c.value), 'i').test(String(a)); } catch { return false; }
+            default: return false;
+        }
+    });
+    return rule.match === 'any' ? res.includes(true) : !res.includes(false);
+}
+
+/** A rule in plain words, e.g. "status is true and data.pan_number is present". */
+export function ruleText(rule: ExplorerRule): string {
+    const words: Record<string, string> = { equals: 'is', not_equals: 'is not', in: 'is one of', not_in: 'is not one of', exists: 'is present', missing: 'is missing', truthy: 'is true', falsy: 'is false', contains: 'contains', matches: 'matches' };
+    return rule.conditions.map((c) => `${c.path.replace(/^\$\.?/, '')} ${words[c.op] ?? c.op}${['exists', 'missing', 'truthy', 'falsy'].includes(c.op) ? '' : ` ${JSON.stringify(c.value)}`}`).join(rule.match === 'any' ? ' or ' : ' and ');
+}
+
 /** Flatten the response into nodes. Lists contribute only their first item (representative). */
 function flatten(body: Json, tables: Set<string>): Node[] {
     const out: Node[] = [];
@@ -247,12 +305,15 @@ export default function ResponseExplorer({ body, source, savedAt, schema, rules,
 
     const suggestion = useMemo(() => suggest(body), [body]);
     const [dismissed, setDismissed] = useState(false);
-    const showSuggestion = !readOnly && !dismissed && !!suggestion && schema.fields.length === 0 && schema.repeatables.length === 0 && rules.length === 0;
+    const fresh = schema.fields.length === 0 && schema.repeatables.length === 0 && rules.length === 0;
+    // With an existing setup the box offers to replace only the rules, and starts folded away.
+    const rulesFail = rules.length > 0 && !rules.some((r) => ruleMatches(body, r));
+    const showSuggestion = !readOnly && !dismissed && !!suggestion && (fresh || rulesFail);
     const flagText = suggestion?.flag ? `${suggestion.flag.path.replace(/^\$\.?/, '')} is ${JSON.stringify(suggestion.flag.value)}` : '';
     const keyText = suggestion?.keyField?.key ?? '';
     const applySuggestion = () => {
         if (!suggestion) return;
-        onSchema((s) => {
+        if (fresh || schema.fields.length === 0) onSchema((s) => {
             const keys = new Set(s.fields.map((f) => f.key));
             for (const f of suggestion.fields) {
                 let key = f.key.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'field';
@@ -262,14 +323,7 @@ export default function ResponseExplorer({ body, source, savedAt, schema, rules,
                 s.fields.push({ key, path: f.path, label: humanize(f.key), section: f.section, format, mask: inferMask(f.key), outcomes: ['verified'], copyable: format === 'uppercase' });
             }
         });
-        onRules((r) => {
-            const verified: ExplorerRule['conditions'] = [];
-            if (suggestion.flag) verified.push({ path: suggestion.flag.path, op: 'equals', value: suggestion.flag.value });
-            if (suggestion.keyField) verified.push({ path: suggestion.keyField.path, op: 'exists' });
-            if (verified.length) r.push({ outcome: 'verified', match: 'all', conditions: verified });
-            // No Match only when the provider says "success" but the key value is absent; without a flag, errors could be charged.
-            if (suggestion.flag && suggestion.keyField) r.push({ outcome: 'no_match', match: 'all', conditions: [{ path: suggestion.flag.path, op: 'equals', value: suggestion.flag.value }, { path: suggestion.keyField.path, op: 'missing' }] });
-        });
+        onRules((r) => { r.splice(0, r.length, ...suggestedRules(suggestion)); });
         setDismissed(true);
     };
 
@@ -281,16 +335,17 @@ export default function ResponseExplorer({ body, source, savedAt, schema, rules,
         <div className="space-y-3">
             {showSuggestion && suggestion && (
                 <div className="rounded-ee border border-ee-cyan/40 bg-ee-cyan/5 p-4">
-                    <p className="font-display font-semibold text-ee-cyan">Suggested setup</p>
+                    <p className="font-display font-semibold text-ee-cyan">{fresh ? 'Suggested setup' : 'Suggested rules for this response'}</p>
+                    {!fresh && <p className="mt-1 text-sm text-ee-muted">None of your rules match this response, so it would come out as Failed. You have {rules.length} outcome rule{rules.length === 1 ? '' : 's'} now: {rules.map((r) => `${r.outcome === 'verified' ? 'Verified' : r.outcome === 'no_match' ? 'No Match' : 'Failed'} when ${ruleText(r)}`).join('; ')}.</p>}
                     <ul className="mt-2 space-y-1 text-sm">
-                        {suggestion.fields.length > 0 && <li><span className="text-ee-muted">Show:</span> {suggestion.fields.map((f) => humanize(f.key)).join(', ')}</li>}
+                        {(fresh || schema.fields.length === 0) && suggestion.fields.length > 0 && <li><span className="text-ee-muted">Show:</span> {suggestion.fields.map((f) => humanize(f.key)).join(', ')}</li>}
                         {(suggestion.flag || suggestion.keyField) && <li><span className="text-ee-muted">Verified when:</span> {[flagText, keyText && `${keyText} is present`].filter(Boolean).join(' and ')}</li>}
                         {suggestion.flag && suggestion.keyField && <li><span className="text-ee-muted">No Match when:</span> {flagText} and {keyText} is missing</li>}
                         <li className="text-xs text-ee-muted">Anything else (errors, timeouts, other responses) is Failed and never charged.</li>
                     </ul>
                     <div className="mt-3 flex flex-wrap gap-2">
-                        <Button onClick={applySuggestion}>Use this setup</Button>
-                        <Button variant="ghost" onClick={() => setDismissed(true)}>I'll choose myself</Button>
+                        <Button onClick={applySuggestion}>{fresh ? 'Use this setup' : 'Replace my rules with these'}</Button>
+                        <Button variant="ghost" onClick={() => setDismissed(true)}>{fresh ? "I'll choose myself" : 'Keep my rules'}</Button>
                     </div>
                 </div>
             )}
