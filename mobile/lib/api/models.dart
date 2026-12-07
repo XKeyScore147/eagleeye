@@ -260,6 +260,9 @@ class WalletSummary {
   int get pendingChecks => (j['pending_checks'] as num?)?.toInt() ?? 0;
   bool get canRecharge => j['can_recharge'] == true;
   String get rechargeUrl => j['recharge']?['web_url']?.toString() ?? '';
+  int get rechargeMinPaise => (j['recharge']?['min']?['paise'] as num?)?.toInt() ?? 10000;
+  int get rechargeMaxPaise => (j['recharge']?['max']?['paise'] as num?)?.toInt() ?? 10000000;
+  List<int> get rechargePresets => ((j['recharge']?['presets'] as List?) ?? const []).map((p) => ((p as Map)['paise'] as num).toInt()).toList();
 }
 
 class LedgerEntry {

@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api/models.dart';
-import '../config.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/recharge_sheet.dart';
 import 'account_screen.dart';
 import 'auth_screens.dart';
 import 'checks_screens.dart';
@@ -140,7 +139,7 @@ class _HomeTabState extends State<HomeTab> {
             Row(children: [
               Expanded(child: FilledButton.icon(onPressed: () => widget.onGo(1), icon: const Icon(Icons.radar, size: 18), label: const Text('Run a check'))),
               const SizedBox(width: 10),
-              Expanded(child: OutlinedButton.icon(onPressed: () => widget.onGo(2), icon: const Icon(Icons.add, size: 18), label: const Text('Recharge'))),
+              Expanded(child: OutlinedButton.icon(onPressed: () async { if (w.canRecharge && await showRechargeSheet(context, w)) { await _load(); } else if (!w.canRecharge) { widget.onGo(2); } }, icon: const Icon(Icons.add, size: 18), label: const Text('Recharge'))),
             ]),
           ]),
         ),
@@ -235,27 +234,11 @@ class _WalletTabState extends State<WalletTab> {
     }
   }
 
-  bool _opening = false;
-
-  /// Opens the web portal's recharge page already signed in: the server gives a one-time
-  /// link (valid 15 minutes) so the browser does not ask for the password again.
+  /// Pays inside the app with Razorpay's native checkout, then refreshes the balance.
   Future<void> _recharge() async {
-    final fallback = _wallet?.rechargeUrl ?? SessionScope.read(context).settings?.rechargeUrl ?? '';
-    if (AppConfig.nativeCheckout) {
-      toast(context, 'Native checkout is enabled in this build but not configured. Using the web portal.');
-    }
-    setState(() => _opening = true);
-    var url = fallback;
-    try {
-      final res = await SessionScope.read(context).api.post('/web-login-link', {'page': '/wallet'});
-      url = (res['data']?['url'] ?? fallback).toString();
-    } catch (_) {
-      // Older server or offline: open the plain page (it asks to sign in).
-    } finally {
-      if (mounted) setState(() => _opening = false);
-    }
-    if (url.isNotEmpty) await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    if (mounted) toast(context, 'Pay in the browser. Your new balance shows here once the payment is confirmed.');
+    final w = _wallet;
+    if (w == null) return;
+    if (await showRechargeSheet(context, w)) await _load();
   }
 
   @override
@@ -275,7 +258,7 @@ class _WalletTabState extends State<WalletTab> {
               Expanded(child: _kv('Reserved for running checks', w.reserved.formatted, color: w.reserved.paise > 0 ? Ee.amber : null)),
             ]),
             const SizedBox(height: 14),
-            if (w.canRecharge) FilledButton.icon(onPressed: _opening ? null : _recharge, icon: _opening ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add), label: const Text('Recharge wallet')),
+            if (w.canRecharge) FilledButton.icon(onPressed: _recharge, icon: const Icon(Icons.add), label: const Text('Recharge wallet')),
           ]),
         ),
         const SizedBox(height: 20),

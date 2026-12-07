@@ -16,7 +16,9 @@ class WalletController extends Controller
     {
         return response()->json(['data' => $this->wallet->summary($request->user()) + [
             'can_recharge' => $request->user()->isApproved(),
-            'recharge' => ['web_url' => url('/wallet'), 'mobile_checkout_enabled' => config('eagleeye.recharge.mobile_checkout_enabled'), 'presets' => array_map(fn ($p) => \App\Support\Money::toArray($p), config('eagleeye.recharge.presets_paise'))],
+            'recharge' => ['web_url' => url('/wallet'), 'mobile_checkout_enabled' => config('eagleeye.recharge.mobile_checkout_enabled'), 'mode' => config('services.razorpay.mode'),
+                'min' => \App\Support\Money::toArray((int) config('eagleeye.recharge.min_paise')), 'max' => \App\Support\Money::toArray((int) config('eagleeye.recharge.max_paise')),
+                'presets' => array_map(fn ($p) => \App\Support\Money::toArray($p), config('eagleeye.recharge.presets_paise'))],
         ]]);
     }
 
