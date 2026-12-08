@@ -68,7 +68,7 @@ class UserController extends Controller
             ],
             'wallet' => $this->wallet->summary($user),
             'ledger' => WalletLedgerEntry::with('admin')->where('user_id', $user->id)->latest('id')->limit(50)->get()->map(fn ($e) => LedgerPresenter::forAdmin($e)),
-            'checks' => VerificationCheck::orderBy('name')->get()->map(fn ($c) => [
+            'checks' => VerificationCheck::active()->orderBy('name')->get()->map(fn ($c) => [
                 'id' => $c->id, 'slug' => $c->slug, 'name' => $c->name, 'access_policy' => $c->access_policy, 'live' => $c->isLive(),
                 'default_price' => Money::toArray((int) $c->default_price_paise),
                 'rule' => ($r = $rules->get($c->id)) ? ['granted' => $r->granted, 'price_override_paise' => $r->price_override_paise, 'daily_limit' => $r->daily_limit] : null,

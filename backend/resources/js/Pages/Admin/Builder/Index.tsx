@@ -1,10 +1,33 @@
-import { Link, useForm } from '@inertiajs/react';
-import { Plus, Workflow } from 'lucide-react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { Archive, Plus, Trash2, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import CheckIcon, { ICON_CHOICES } from '@/Components/CheckIcon';
-import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Modal, Select, Table, Td, Textarea } from '@/Components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, LinkButton, Modal, Select, Table, Td, Textarea } from '@/Components/ui';
 import { formatDate } from '@/lib/format';
+
+type Archived = { id: number; name: string; slug: string; archived_at: string };
+
+/** Confirm by typing the check's name. Checks customers already ran are archived, not erased. */
+export function DeleteCheckModal({ check, onClose }: { check: { id: number; name: string } | null; onClose: () => void }) {
+    const form = useForm({ confirm_name: '' });
+    const close = () => { form.reset(); form.clearErrors(); onClose(); };
+    return (
+        <Modal open={!!check} onClose={close} title="Delete check" footer={<><Button variant="ghost" onClick={close}>Cancel</Button>
+            <Button variant="danger" disabled={!check || form.data.confirm_name.trim() !== check.name} loading={form.processing}
+                onClick={() => check && form.delete(`/admin/api-builder/${check.id}`, { onSuccess: close })}><Trash2 className="size-4" />Delete</Button></>}>
+            {check && (
+                <div className="space-y-4">
+                    <p className="text-sm">This removes <b>{check.name}</b> from the API Builder and the customer portal straight away.</p>
+                    <Alert tone="amber">If customers have already run this check, it is <b>archived</b> instead of erased, so their results, charges and receipts stay intact. You can restore an archived check later.</Alert>
+                    <Field label={`Type "${check.name}" to confirm`} htmlFor="confirm_name" error={form.errors.confirm_name}>
+                        <Input id="confirm_name" autoComplete="off" value={form.data.confirm_name} onChange={(e) => form.setData('confirm_name', e.target.value)} />
+                    </Field>
+                </div>
+            )}
+        </Modal>
+    );
+}
 
 type Row = { id: number; slug: string; name: string; icon: string | null; category: string | null; price: string; enabled: boolean; access_policy: string; published_version: number | null; has_draft: boolean; updated_at: string };
 
@@ -30,14 +53,15 @@ export function CheckDetailsFields({ form, categories }: { form: any; categories
     );
 }
 
-export default function Index({ checks, categories }: { checks: Row[]; categories: { id: number; name: string }[] }) {
+export default function Index({ checks, categories, archived = [] }: { checks: Row[]; categories: { id: number; name: string }[]; archived?: Archived[] }) {
     const [open, setOpen] = useState(false);
+    const [deleting, setDeleting] = useState<Row | null>(null);
     const form = useForm<Record<string, any>>({ name: '', slug: '', slug_touched: false, category_id: categories[0]?.id ?? null, icon: 'verified', description: '', default_price_rupees: '', provider_cost_rupees: '', provider_cost_basis: 'every_call', access_policy: 'all', daily_limit_per_user: null, monthly_limit_per_user: null });
     return (
         <AdminLayout title="API Builder" actions={<div className="flex gap-2"><LinkButton variant="secondary" href="/admin/credentials">Credentials</LinkButton><Button onClick={() => setOpen(true)}><Plus className="size-4" />Create check</Button></div>}>
             <Card>
                 {checks.length === 0 ? <EmptyState icon={Workflow} title="No checks yet">Create a check, then import the provider's cURL to build it.</EmptyState> : (
-                    <Table head={['Check', 'Category', 'Price', 'Live version', 'Status', 'Updated']}>
+                    <Table head={['Check', 'Category', 'Price', 'Live version', 'Status', 'Updated', '']}>
                         {checks.map((c) => (
                             <tr key={c.id} className="hover:bg-ee-raised/40">
                                 <Td><Link href={`/admin/api-builder/${c.id}`} className="flex items-center gap-3 hover:text-ee-cyan"><span className="grid size-9 place-items-center rounded-ee border border-ee-border bg-ee-bg text-ee-cyan"><CheckIcon name={c.icon} className="size-4" /></span><span><span className="block font-medium">{c.name}</span><span className="font-mono text-xs text-ee-muted">{c.slug}</span></span></Link></Td>
@@ -46,11 +70,27 @@ export default function Index({ checks, categories }: { checks: Row[]; categorie
                                 <Td>{c.published_version ? `v${c.published_version}` : <span className="text-ee-faint">Not published</span>}{c.has_draft && <span className="ml-2"><Badge tone="amber">Draft</Badge></span>}</Td>
                                 <Td><Badge tone={c.enabled && c.published_version ? 'green' : 'neutral'}>{c.enabled ? (c.published_version ? 'Live' : 'Enabled') : 'Disabled'}</Badge></Td>
                                 <Td className="text-xs">{formatDate(c.updated_at)}</Td>
+                                <Td><Button size="sm" variant="ghost" aria-label={`Delete ${c.name}`} onClick={() => setDeleting(c)}><Trash2 className="size-4" /></Button></Td>
                             </tr>
                         ))}
                     </Table>
                 )}
             </Card>
+            {archived.length > 0 && (
+                <Card className="mt-6" title={<span className="inline-flex items-center gap-2"><Archive className="size-4" />Archived checks</span> as any}>
+                    <p className="mb-3 text-sm text-ee-muted">Hidden from customers and can't be run. Past results and charges still show them.</p>
+                    <Table head={['Check', 'Archived', '']}>
+                        {archived.map((a) => (
+                            <tr key={a.id}>
+                                <Td><span className="block font-medium">{a.name}</span><span className="font-mono text-xs text-ee-muted">{a.slug}</span></Td>
+                                <Td className="text-xs">{formatDate(a.archived_at)}</Td>
+                                <Td><Button size="sm" variant="ghost" onClick={() => router.post(`/admin/api-builder/${a.id}/restore`)}>Restore</Button></Td>
+                            </tr>
+                        ))}
+                    </Table>
+                </Card>
+            )}
+            <DeleteCheckModal check={deleting} onClose={() => setDeleting(null)} />
             <Modal wide open={open} onClose={() => setOpen(false)} title="Create check" footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button loading={form.processing} onClick={() => form.post('/admin/api-builder')}>Create and continue</Button></>}>
                 <CheckDetailsFields form={form} categories={categories} />
             </Modal>

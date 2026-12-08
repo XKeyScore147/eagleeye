@@ -11,7 +11,7 @@ import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Mono, Select
 import { adminApi, apiError } from '@/lib/api';
 import { diagnosticText, formatDate } from '@/lib/format';
 import { FormField, ResultField, ResultSection } from '@/types';
-import { CheckDetailsFields } from './Index';
+import { CheckDetailsFields, DeleteCheckModal } from './Index';
 
 type Json = any;
 type Condition = { path: string; op: string; value?: Json };
@@ -82,6 +82,7 @@ export default function Edit(props: Props) {
     const [error, setError] = useState<string | null>(null);
     const [paths, setPaths] = useState<string[]>([]);
     const [setupOpen, setSetupOpen] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
     const readOnly = !draft || draft.status !== 'draft';
 
     useEffect(() => { setDraft(clone(version)); setProblems(props.problems); setDirty(false); }, [version?.id, version?.status]);
@@ -129,8 +130,10 @@ export default function Edit(props: Props) {
                 {dirty && <span className="text-xs text-ee-amber">Unsaved changes</span>}
                 {draft && <Button size="sm" variant="ghost" onClick={() => setSetupOpen(true)}><FileJson className="size-4" />Setup file</Button>}
                 {!readOnly && <Button size="sm" variant="secondary" onClick={save} loading={saving}><Save className="size-4" />Save draft</Button>}
+                <Button size="sm" variant="ghost" aria-label="Delete check" onClick={() => setDeleteOpen(true)}><Trash2 className="size-4" /></Button>
             </div>
         }>
+            <DeleteCheckModal check={deleteOpen ? check : null} onClose={() => setDeleteOpen(false)} />
             {draft && <SetupFileModal open={setupOpen} onClose={() => setSetupOpen(false)} draft={draft} readOnly={readOnly} dirty={dirty} save={save}
                 onImported={(v, p) => { setDraft(v); setProblems(p); setDirty(false); router.reload({ only: ['check', 'problems', 'versions'] }); }} />}
             <Link href="/admin/api-builder" className="mb-4 inline-flex items-center gap-1 text-sm text-ee-muted hover:text-ee-cyan"><ArrowLeft className="size-4" />All checks</Link>

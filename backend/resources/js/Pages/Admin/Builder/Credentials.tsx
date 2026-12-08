@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
@@ -9,6 +9,7 @@ type Cred = { id: number; name: string; provider: string; environment: 'test' | 
 
 export default function Credentials({ credentials }: { credentials: Cred[] }) {
     const [editing, setEditing] = useState<Cred | 'new' | null>(null);
+    const [deleting, setDeleting] = useState<Cred | null>(null);
     const form = useForm<{ name: string; provider: string; environment: string; allowed_hosts: string[]; secrets: { key: string; value: string }[]; remove_keys: string[]; active: boolean }>({ name: '', provider: '', environment: 'test', allowed_hosts: [''], secrets: [], remove_keys: [], active: true });
     const open = (c: Cred | 'new') => {
         form.clearErrors();
@@ -37,12 +38,16 @@ export default function Credentials({ credentials }: { credentials: Cred[] }) {
                                 <Td className="text-xs">{c.allowed_hosts.join(', ')}</Td>
                                 <Td><Badge tone={c.active ? 'green' : 'neutral'}>{c.active ? 'Active' : 'Inactive'}</Badge></Td>
                                 <Td className="text-xs">{formatDate(c.updated_at)}</Td>
-                                <Td><Button size="sm" variant="ghost" onClick={() => open(c)}>Edit</Button></Td>
+                                <Td><div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => open(c)}>Edit</Button><Button size="sm" variant="ghost" aria-label={`Delete ${c.name}`} onClick={() => setDeleting(c)}><Trash2 className="size-4" /></Button></div></Td>
                             </tr>
                         ))}
                     </Table>
                 )}
             </Card>
+            <Modal open={!!deleting} onClose={() => setDeleting(null)} title="Delete credential" footer={<><Button variant="ghost" onClick={() => setDeleting(null)}>Cancel</Button>
+                <Button variant="danger" onClick={() => deleting && router.delete(`/admin/credentials/${deleting.id}`, { preserveScroll: true, onFinish: () => setDeleting(null) })}><Trash2 className="size-4" />Delete</Button></>}>
+                {deleting && <p className="text-sm">Delete <b>{deleting.name}</b> and its stored secrets ({deleting.keys.join(', ') || 'none'})? This can't be undone. If a check still uses it, nothing is deleted and you'll see which checks to change first.</p>}
+            </Modal>
             <Modal wide open={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add credential' : 'Edit credential'} footer={<><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button><Button onClick={submit} loading={form.processing}>Save</Button></>}>
                 <div className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-3">

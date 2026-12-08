@@ -60,6 +60,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::put('{check}', [Admin\BuilderController::class, 'updateDetails'])->name('update');
             Route::post('{check}/drafts', [Admin\BuilderController::class, 'newDraft'])->name('drafts');
             Route::post('{check}/toggle', [Admin\BuilderController::class, 'toggle'])->name('toggle');
+            Route::delete('{check}', [Admin\BuilderController::class, 'destroy'])->name('destroy');
+            Route::post('{check}/restore', [Admin\BuilderController::class, 'restore'])->name('restore');
             Route::post('{check}/rollback/{version}', [Admin\BuilderController::class, 'rollback'])->name('rollback');
             Route::post('versions/{version}/import-curl', [Admin\BuilderController::class, 'importCurl'])->name('import');
             Route::put('versions/{version}', [Admin\BuilderController::class, 'saveDraft'])->name('versions.save');
@@ -72,6 +74,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::middleware('admin.can:credentials.manage')->group(function () {
             Route::get('credentials', [Admin\CredentialController::class, 'index'])->name('credentials.index');
             Route::post('credentials/{credential?}', [Admin\CredentialController::class, 'save'])->name('credentials.save');
+            Route::delete('credentials/{credential}', [Admin\CredentialController::class, 'destroy'])->name('credentials.destroy');
         });
 
         Route::middleware('admin.can:verification.view')->group(function () {

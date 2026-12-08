@@ -51,4 +51,19 @@ class CredentialController extends Controller
 
         return back()->with('success', 'Credential saved.');
     }
+
+    /** Delete a credential and its stored secrets. Refused while a check that isn't archived still uses it. */
+    public function destroy(\App\Models\ProviderCredential $credential)
+    {
+        $users = \App\Models\VerificationCheckVersion::with('check')
+            ->where(fn ($q) => $q->where('test_credential_id', $credential->id)->orWhere('production_credential_id', $credential->id))
+            ->get()->pluck('check')->filter(fn ($c) => $c && ! $c->isArchived())->unique('id');
+        if ($users->isNotEmpty()) {
+            return back()->with('error', 'This credential is still used by: '.$users->pluck('name')->join(', ').'. Pick another credential in those checks (or delete them) first.');
+        }
+        Audit::record('credential.deleted', $credential, ['name' => $credential->name, 'provider' => $credential->provider]);
+        $credential->delete();
+
+        return back()->with('success', 'Credential and its stored secrets deleted.');
+    }
 }

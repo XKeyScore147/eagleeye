@@ -26,13 +26,36 @@ class BuilderController extends Controller
     public function index()
     {
         return Inertia::render('Admin/Builder/Index', [
-            'checks' => VerificationCheck::with(['category', 'publishedVersion'])->withCount(['versions as draft_count' => fn ($q) => $q->where('status', 'draft')])->orderBy('name')->get()->map(fn ($c) => [
+            'checks' => VerificationCheck::active()->with(['category', 'publishedVersion'])->withCount(['versions as draft_count' => fn ($q) => $q->where('status', 'draft')])->orderBy('name')->get()->map(fn ($c) => [
                 'id' => $c->id, 'slug' => $c->slug, 'name' => $c->name, 'icon' => $c->icon, 'category' => $c->category?->name,
                 'price' => Money::format((int) $c->default_price_paise), 'enabled' => $c->enabled, 'access_policy' => $c->access_policy,
                 'published_version' => $c->publishedVersion?->version, 'has_draft' => $c->draft_count > 0, 'updated_at' => $c->updated_at->toIso8601String(),
             ]),
             'categories' => CheckCategory::orderBy('sort_order')->get(['id', 'name', 'slug', 'icon']),
+            'archived' => VerificationCheck::whereNotNull('archived_at')->latest('archived_at')->get()->map(fn ($c) => [
+                'id' => $c->id, 'name' => $c->name, 'slug' => $c->archived_slug ?: $c->slug, 'archived_at' => $c->archived_at->toIso8601String(),
+            ]),
         ]);
+    }
+
+    public function destroy(Request $request, VerificationCheck $check)
+    {
+        $request->validate(['confirm_name' => ['required', 'string']]);
+        if (trim((string) $request->input('confirm_name')) !== $check->name) {
+            return back()->withErrors(['confirm_name' => 'Type the check name exactly to confirm.']);
+        }
+        $result = $this->builder->deleteCheck($check, $request->user('admin'));
+
+        return redirect()->route('admin.builder.index')->with('success', $result === 'deleted'
+            ? "\"{$check->name}\" was deleted."
+            : "\"{$check->name}\" was archived: customers had run it, so its history is kept. It's hidden and can't be run.");
+    }
+
+    public function restore(Request $request, VerificationCheck $check)
+    {
+        $this->builder->restoreCheck($check, $request->user('admin'));
+
+        return redirect()->route('admin.builder.edit', $check)->with('success', 'Check restored. It stays disabled until you enable it.');
     }
 
     public function store(Request $request)
@@ -45,6 +68,7 @@ class BuilderController extends Controller
 
     public function edit(Request $request, VerificationCheck $check)
     {
+        abort_if($check->isArchived(), 404);
         $draft = $check->versions()->where('status', 'draft')->first();
         $version = $draft ?? $check->publishedVersion ?? $check->versions()->first();
 

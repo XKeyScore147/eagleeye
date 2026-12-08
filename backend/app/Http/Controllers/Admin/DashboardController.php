@@ -149,7 +149,7 @@ class DashboardController extends Controller
         $add('payments.manage', RechargeOrder::where('status', 'created')->where('created_at', '<', now()->subMinutes(15))->where('created_at', '>', now()->subDay())->count(), 'amber', 'Recharges unpaid after 15 minutes', '/admin/payments', 'Run Reconcile if customers say they paid');
         $add('verification.view', VerificationRequest::where('outcome', 'failed')->where('created_at', '>', now()->subDay())->count(), 'rose', 'Checks failed in the last 24 hours', '/admin/activity?outcome=failed', 'Customers are not charged for these');
         $add('users.view', User::where('status', User::STATUS_MORE_INFO)->count(), 'neutral', 'Customers asked for more information', '/admin/users?status=more_info_required', 'Waiting on the customer');
-        $add('payments.manage', VerificationCheck::whereNull('provider_cost_paise')->count(), 'neutral', 'Checks with no provider cost set', '/admin/profit', 'Profit is overstated until you add them');
+        $add('payments.manage', VerificationCheck::active()->whereNull('provider_cost_paise')->count(), 'neutral', 'Checks with no provider cost set', '/admin/profit', 'Profit is overstated until you add them');
 
         // Setup: things that silently break the customer experience.
         $delivery = app(DeliverySettings::class)->all();

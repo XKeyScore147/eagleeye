@@ -552,8 +552,54 @@ class BuilderService
         Audit::record('check.rolled_back', $check, ['to_version' => $target->version], $admin);
     }
 
+    /**
+     * Delete a check. One that customers never ran is removed with its versions and per-client rules.
+     * One with runs is archived instead: hidden everywhere and disabled, while results, charges and
+     * receipts that point at it stay readable. Returns "deleted" or "archived".
+     */
+    public function deleteCheck(VerificationCheck $check, Admin $admin): string
+    {
+        return DB::transaction(function () use ($check, $admin) {
+            $context = ['name' => $check->name, 'slug' => $check->slug];
+            if (\App\Models\VerificationRequest::where('verification_check_id', $check->id)->exists()) {
+                $check->update([
+                    'enabled' => false,
+                    'archived_at' => now(),
+                    'archived_slug' => $check->slug,
+                    'slug' => Str::limit($check->slug, 40, '').'-archived-'.$check->id,
+                ]);
+                Audit::record('check.archived', $check, $context, $admin);
+
+                return 'archived';
+            }
+            Audit::record('check.deleted', $check, $context, $admin);
+            $check->update(['published_version_id' => null]);
+            $check->delete(); // versions and per-client rules cascade
+
+            return 'deleted';
+        });
+    }
+
+    public function restoreCheck(VerificationCheck $check, Admin $admin): VerificationCheck
+    {
+        if (! $check->isArchived()) {
+            return $check;
+        }
+        $slug = $check->archived_slug ?: $check->slug;
+        if (VerificationCheck::where('slug', $slug)->whereKeyNot($check->id)->exists()) {
+            $slug = Str::limit($slug, 50, '').'-'.$check->id;
+        }
+        $check->update(['archived_at' => null, 'archived_slug' => null, 'slug' => $slug, 'enabled' => false]);
+        Audit::record('check.restored', $check, ['slug' => $slug], $admin);
+
+        return $check;
+    }
+
     public function setEnabled(VerificationCheck $check, bool $enabled, Admin $admin): void
     {
+        if ($enabled && $check->isArchived()) {
+            throw new ApiError('archived', 'Restore this check before enabling it.', 422);
+        }
         if ($enabled && ! $check->published_version_id) {
             throw new ApiError('not_published', 'Publish a version before enabling this check.', 422);
         }
