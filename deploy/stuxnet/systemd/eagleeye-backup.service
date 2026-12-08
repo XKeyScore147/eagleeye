@@ -1,0 +1,10 @@
+[Unit]
+Description=EagleEye nightly backup (database, uploads, settings)
+RequiresMountsFor=/data
+ConditionPathIsMountPoint=/data
+
+[Service]
+Type=oneshot
+ExecStart=/www/wwwroot/eagleeye.wtf/deploy/backup.sh --quiet
+Nice=10
+IOSchedulingClass=idle

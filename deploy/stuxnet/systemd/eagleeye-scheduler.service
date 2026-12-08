@@ -1,0 +1,18 @@
+[Unit]
+Description=EagleEye scheduled tasks (artisan schedule:run)
+After=network.target
+RequiresMountsFor=/data
+ConditionPathIsMountPoint=/data
+
+[Service]
+Type=oneshot
+User=eagleeye
+Group=eagleeye
+WorkingDirectory=/www/wwwroot/eagleeye.wtf/current
+ExecStart=/www/server/php/83/bin/php -d disable_functions= /www/wwwroot/eagleeye.wtf/current/artisan schedule:run --no-interaction
+Nice=5
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+NoNewPrivileges=true
+ReadWritePaths=/data/apps/eagleeye

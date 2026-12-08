@@ -1,0 +1,28 @@
+[Unit]
+Description=EagleEye queue worker (verifications, then default)
+After=network.target eagleeye-php-fpm.service
+RequiresMountsFor=/data
+ConditionPathIsMountPoint=/data
+StartLimitIntervalSec=300
+StartLimitBurst=20
+
+[Service]
+User=eagleeye
+Group=eagleeye
+WorkingDirectory=/www/wwwroot/eagleeye.wtf/current
+# --timeout must stay above RunVerification::$timeout (85 s). The worker exits after an hour or
+# 1000 jobs, or on `artisan queue:restart` during deploys; systemd starts a fresh one.
+ExecStart=/www/server/php/83/bin/php -d disable_functions= -d memory_limit=512M /www/wwwroot/eagleeye.wtf/current/artisan queue:work redis --queue=verifications,default --sleep=1 --tries=1 --timeout=90 --max-time=3600 --max-jobs=1000
+Restart=always
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=100
+Nice=5
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+NoNewPrivileges=true
+ReadWritePaths=/data/apps/eagleeye
+
+[Install]
+WantedBy=multi-user.target

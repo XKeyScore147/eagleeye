@@ -18,6 +18,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Behind Cloudflare Tunnel -> Nginx on this host: trust forwarding headers only from the local
+        // proxy, so https links, secure cookies and client IPs are right and LAN clients cannot spoof them.
+        $middleware->trustProxies(
+            at: array_values(array_filter(array_map('trim', explode(',', (string) (env('TRUSTED_PROXIES') ?: '127.0.0.1,::1'))))),
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_PORT,
+        );
         $middleware->web(append: [\App\Http\Middleware\HandleInertiaRequests::class]);
         $middleware->append(\App\Http\Middleware\ApiSecurityHeaders::class);
         $middleware->alias([

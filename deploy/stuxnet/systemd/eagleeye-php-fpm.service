@@ -1,0 +1,24 @@
+[Unit]
+Description=EagleEye PHP-FPM (dedicated pool, aaPanel PHP 8.3)
+After=network.target
+RequiresMountsFor=/data
+ConditionPathIsMountPoint=/data
+
+[Service]
+# aaPanel builds PHP-FPM without systemd notify support, so a plain foreground process.
+Type=simple
+ExecStartPre=/www/server/php/83/sbin/php-fpm --test --fpm-config /etc/eagleeye/php-fpm.conf
+ExecStart=/www/server/php/83/sbin/php-fpm --nodaemonize --fpm-config /etc/eagleeye/php-fpm.conf
+ExecReload=/bin/kill -USR2 $MAINPID
+RuntimeDirectory=eagleeye
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=restart
+Restart=on-failure
+RestartSec=3
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+ReadWritePaths=/data/apps/eagleeye /run/eagleeye
+
+[Install]
+WantedBy=multi-user.target

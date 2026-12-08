@@ -1,0 +1,6 @@
+[Unit]
+Description=EagleEye health check (alerts on failure)
+
+[Service]
+Type=oneshot
+ExecStart=/www/wwwroot/eagleeye.wtf/deploy/health.sh --alert --quiet

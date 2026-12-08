@@ -32,7 +32,8 @@ return [
 
         'local' => [
             'driver' => 'local',
-            'root' => storage_path('app/private'),
+            // Production keeps uploads on the HDD array: PRIVATE_STORAGE_ROOT=/data/apps/eagleeye/uploads
+            'root' => env('PRIVATE_STORAGE_ROOT') ?: storage_path('app/private'),
             'serve' => true,
             'throw' => false,
             'report' => false,
@@ -41,7 +42,7 @@ return [
         // ID documents. Never publicly served; streamed to authorised reviewers only.
         'private' => [
             'driver' => env('ID_DOCUMENT_DRIVER', 'local'),
-            'root' => storage_path('app/private'),
+            'root' => env('PRIVATE_STORAGE_ROOT') ?: storage_path('app/private'),
             'serve' => false,
             'throw' => true,
             'visibility' => 'private',
