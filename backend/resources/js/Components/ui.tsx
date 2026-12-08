@@ -144,12 +144,26 @@ export function OutcomeBadge({ outcome, label }: { outcome: string | null; label
     return <Badge tone={tone}>{label ?? text}</Badge>;
 }
 
+/** Clipboard API needs HTTPS; fall back to a hidden textarea on plain HTTP (e.g. testing over a LAN IP). */
+export async function copyText(value: string): Promise<boolean> {
+    try {
+        if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(value); return true; }
+    } catch { /* fall through */ }
+    const t = document.createElement('textarea');
+    t.value = value; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, value.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    t.remove();
+    return ok;
+}
+
 export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
     const [done, setDone] = useState(false);
     return (
         <button
             type="button"
-            onClick={() => navigator.clipboard?.writeText(value).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); })}
+            onClick={() => copyText(value).then((ok) => { if (ok) { setDone(true); setTimeout(() => setDone(false), 1500); } })}
             className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-ee-muted hover:bg-ee-raised hover:text-ee-cyan"
             aria-label={`${label} ${value}`}
         >

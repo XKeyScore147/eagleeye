@@ -1,3 +1,4 @@
+import { uuid } from '@/lib/api';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArchiveRestore, ArrowLeft, BadgeCheck, KeyRound, LogOut, Pencil, Plus, ShieldOff, Trash2, Undo2, UserCheck } from 'lucide-react';
 import { useState } from 'react';
@@ -168,7 +169,7 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
                             <div><dt className="text-ee-muted">Posted</dt><dd>{wallet.posted.formatted}</dd></div>
                             <div><dt className="text-ee-muted">Reserved</dt><dd className={wallet.reserved.paise ? 'text-ee-amber' : ''}>{wallet.reserved.formatted}</dd></div>
                         </dl>
-                        {can.adjust_wallet && <Button className="mt-4 w-full" onClick={() => { credit.reset(); credit.setData('request_key', crypto.randomUUID()); setStep('edit'); setCreditOpen(true); }}><Plus className="size-4" />Add Credit</Button>}
+                        {can.adjust_wallet && <Button className="mt-4 w-full" onClick={() => { credit.reset(); credit.setData('request_key', uuid()); setStep('edit'); setCreditOpen(true); }}><Plus className="size-4" />Add Credit</Button>}
                     </div>
                 </aside>
             </div>
