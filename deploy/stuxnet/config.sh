@@ -49,4 +49,4 @@ DB_USER="eagleeye"
 # Alerts (optional): called with a message when the health timer finds a problem
 ALERT_CMD="/opt/stuxnet-monitor/send-whatsapp.sh"
 
-[ -f /etc/eagleeye/deploy.conf ] && . /etc/eagleeye/deploy.conf
+if [ -f /etc/eagleeye/deploy.conf ]; then . /etc/eagleeye/deploy.conf; fi

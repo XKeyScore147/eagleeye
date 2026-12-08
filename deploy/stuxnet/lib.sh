@@ -38,7 +38,7 @@ composer_cmd() {
     else php_cli "$APP_ROOT/bin/composer.phar" "$@"; fi
 }
 
-env_get() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/'; }
+env_get() { { grep -E "^$1=" "$ENV_FILE" 2>/dev/null || true; } | tail -1 | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/'; }
 
 current_release() { readlink -f "$CURRENT_LINK" 2>/dev/null || true; }
 
