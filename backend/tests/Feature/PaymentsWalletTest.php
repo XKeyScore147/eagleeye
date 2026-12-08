@@ -30,22 +30,22 @@ class PaymentsWalletTest extends TestCase
     {
         $this->actingAsUser($user);
 
-        return $this->postJson('/api/v1/web/recharges', ['amount_paise' => $amount])->assertCreated()->json('data');
+        return $this->postJson('/portal-api/v1/web/recharges', ['amount_paise' => $amount])->assertCreated()->json('data');
     }
 
     public function test_checkout_confirmation_credits_once(): void
     {
         $user = $this->approvedUser(0);
         $order = $this->createRecharge($user);
-        $sim = $this->postJson("/api/v1/web/recharges/{$order['recharge_id']}/simulate")->assertOk()->json();
+        $sim = $this->postJson("/portal-api/v1/web/recharges/{$order['recharge_id']}/simulate")->assertOk()->json();
 
-        $this->postJson("/api/v1/web/recharges/{$order['recharge_id']}/confirm", $sim)->assertOk()->assertJsonPath('data.status', 'paid');
-        $this->postJson("/api/v1/web/recharges/{$order['recharge_id']}/confirm", $sim)->assertOk()->assertJsonPath('data.status', 'paid');
+        $this->postJson("/portal-api/v1/web/recharges/{$order['recharge_id']}/confirm", $sim)->assertOk()->assertJsonPath('data.status', 'paid');
+        $this->postJson("/portal-api/v1/web/recharges/{$order['recharge_id']}/confirm", $sim)->assertOk()->assertJsonPath('data.status', 'paid');
         $this->assertSame(50000, $this->balances($user)['posted']);
 
         $bad = $sim;
         $bad['razorpay_signature'] = str_repeat('a', 64);
-        $this->postJson("/api/v1/web/recharges/{$order['recharge_id']}/confirm", $bad)->assertStatus(400)->assertJsonPath('error.code', 'invalid_signature');
+        $this->postJson("/portal-api/v1/web/recharges/{$order['recharge_id']}/confirm", $bad)->assertStatus(400)->assertJsonPath('error.code', 'invalid_signature');
     }
 
     public function test_replayed_webhook_credits_the_wallet_once(): void
@@ -145,7 +145,7 @@ class PaymentsWalletTest extends TestCase
         $this->assertDatabaseHas('wallet_ledger_entries', ['id' => $credit->id, 'amount_paise' => 25000]); // original preserved
 
         $this->actingAsUser($user);
-        $labels = collect($this->getJson('/api/v1/wallet/transactions')->json('data'))->pluck('type_label')->all();
+        $labels = collect($this->getJson('/portal-api/v1/wallet/transactions')->json('data'))->pluck('type_label')->all();
         $this->assertSame(['Reversal', 'Check charge', 'Credit'], $labels);
         $this->assertDatabaseHas('audit_events', ['action' => 'wallet.manual_credit', 'user_id' => $user->id]);
     }

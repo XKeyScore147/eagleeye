@@ -203,7 +203,7 @@ class BuilderController extends Controller
     {
         $this->builder->publish($version, $request->user('admin'));
 
-        return back()->with('success', "Version {$version->version} published. It is live in the app now.");
+        return back()->with('success', "Version {$version->version} published. It is live for customers now.");
     }
 
     public function rollback(Request $request, VerificationCheck $check, VerificationCheckVersion $version)

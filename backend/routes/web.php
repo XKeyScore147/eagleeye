@@ -123,12 +123,9 @@ Route::middleware('guest:web')->group(function () {
 });
 Route::get('legal/{page}', fn (string $page) => Inertia::render('Portal/Legal', ['page' => $page]))->whereIn('page', ['terms', 'privacy'])->name('legal');
 
-// Opened by the app to sign the browser in (one use, 15 minutes). See WebLinkController.
-Route::get('auth/app-link/{token}', [\App\Http\Controllers\WebLinkController::class, 'consume'])->middleware('throttle:auth')->name('portal.app_link');
+Route::prefix('portal-api/v1')->middleware(['auth:web', \App\Http\Middleware\EnsureSessionNotRevoked::class, 'throttle:api'])->group(base_path('routes/customer.php'));
 
-Route::prefix('portal-api/v1')->middleware(['auth:web', \App\Http\Middleware\ExpireAppLinkSession::class, 'throttle:api'])->group(base_path('routes/customer.php'));
-
-Route::middleware(['auth:web', \App\Http\Middleware\ExpireAppLinkSession::class])->group(function () {
+Route::middleware(['auth:web', \App\Http\Middleware\EnsureSessionNotRevoked::class])->group(function () {
     Route::post('logout', [PortalController::class, 'logout'])->name('portal.logout');
     Route::get('/', [PortalController::class, 'home'])->name('portal.home');
     Route::get('checks', [PortalController::class, 'checks'])->name('portal.checks');

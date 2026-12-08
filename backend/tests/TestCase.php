@@ -9,7 +9,6 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -56,7 +55,8 @@ abstract class TestCase extends BaseTestCase
 
     protected function actingAsUser(User $user): User
     {
-        Sanctum::actingAs($user);
+        // Signed in to the web portal the way a browser is (session + sign-in time).
+        $this->actingAs($user, 'web')->withSession(['signed_in_at' => now()->getTimestamp()]);
 
         return $user;
     }
@@ -65,7 +65,7 @@ abstract class TestCase extends BaseTestCase
     {
         $this->actingAsUser($user);
 
-        return $this->postJson("/api/v1/checks/$slug/runs", array_merge(['inputs' => $inputs, 'consent_accepted' => true, 'purpose' => 'Tenant screening'], $extra), ['Idempotency-Key' => $key ?? (string) Str::uuid()]);
+        return $this->postJson("/portal-api/v1/checks/$slug/runs", array_merge(['inputs' => $inputs, 'consent_accepted' => true, 'purpose' => 'Tenant screening'], $extra), ['Idempotency-Key' => $key ?? (string) Str::uuid()]);
     }
 
     protected function balances(User $user): array

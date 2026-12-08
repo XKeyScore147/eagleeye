@@ -4,7 +4,6 @@ namespace App\Services\Accounts;
 
 use App\Models\BillingReviewItem;
 use App\Models\User;
-use App\Models\UserSession;
 use App\Services\Wallet\WalletService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -26,8 +25,6 @@ class AccountClosure
                 BillingReviewItem::create(['user_id' => $user->id, 'kind' => 'closed_account_balance', 'amount_paise' => $balance,
                     'description' => 'Account deleted with remaining wallet balance; arrange a refund.', 'subject_type' => 'user', 'subject_id' => $user->id]);
             }
-            $user->tokens()->delete();
-            UserSession::where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
             DB::table('sessions')->where('user_id', $user->id)->delete();
             $user->forceFill([
                 'deleted_email' => $user->email, 'deleted_mobile' => $user->mobile,

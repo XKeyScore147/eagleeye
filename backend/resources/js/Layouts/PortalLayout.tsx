@@ -70,7 +70,7 @@ export default function PortalLayout({ title, children }: { title: string; child
                     </p>
                 )}
             </main>
-            {/* Mobile web: same four destinations as the app's bottom tabs. */}
+            {/* Phones: bottom tabs for the four main destinations. */}
             <nav className={cx('fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-ee-border bg-ee-bg pb-[env(safe-area-inset-bottom)] md:hidden', typing && 'hidden')} aria-label="Primary">
                 {nav.map((n) => (
                     <Link key={n.href} href={n.href} prefetch={['hover', 'click']} cacheFor="10s" aria-current={n.match(url) ? 'page' : undefined}

@@ -18,7 +18,7 @@ class ShowResultOnceTest extends TestCase
             ->assertJsonPath('data.result_viewed', false)
             ->json('data.reference');
 
-        $this->getJson("/api/v1/runs/$ref")->assertOk()
+        $this->getJson("/portal-api/v1/runs/$ref")->assertOk()
             ->assertJsonPath('data.result', null)
             ->assertJsonPath('data.result_viewed', true)
             ->assertJsonPath('data.outcome', 'verified')
@@ -38,12 +38,12 @@ class ShowResultOnceTest extends TestCase
         // Pretend the client never received the run response (closed the app while it was running).
         VerificationRequest::where('reference', $ref)->update(['result_viewed_at' => null]);
 
-        $this->getJson('/api/v1/runs')->assertOk()
+        $this->getJson('/portal-api/v1/runs')->assertOk()
             ->assertJsonPath('data.0.result', null)
             ->assertJsonPath('data.0.result_available', true);
 
-        $this->getJson("/api/v1/runs/$ref")->assertOk()->assertJsonPath('data.result.fields.0.label', 'Name on PAN');
-        $this->getJson("/api/v1/runs/$ref")->assertOk()->assertJsonPath('data.result', null)->assertJsonPath('data.result_available', false);
+        $this->getJson("/portal-api/v1/runs/$ref")->assertOk()->assertJsonPath('data.result.fields.0.label', 'Name on PAN');
+        $this->getJson("/portal-api/v1/runs/$ref")->assertOk()->assertJsonPath('data.result', null)->assertJsonPath('data.result_available', false);
     }
 
     public function test_admins_still_see_the_result(): void

@@ -38,7 +38,7 @@ class PaymentSettings
         }
         $map = ['mode' => 'services.razorpay.mode', 'key_id' => 'services.razorpay.key_id', 'min_paise' => 'eagleeye.recharge.min_paise',
             'max_paise' => 'eagleeye.recharge.max_paise', 'presets_paise' => 'eagleeye.recharge.presets_paise',
-            'pending_expiry_hours' => 'eagleeye.recharge.pending_expiry_hours', 'mobile_checkout_enabled' => 'eagleeye.recharge.mobile_checkout_enabled'];
+            'pending_expiry_hours' => 'eagleeye.recharge.pending_expiry_hours'];
         foreach ($map as $k => $cfg) {
             if (array_key_exists($k, $s) && $s[$k] !== null && $s[$k] !== '') {
                 config([$cfg => $s[$k]]);

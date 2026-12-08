@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Models\UserSession;
 use App\Models\WalletReservation;
 use App\Services\Accounts\AccountClosure;
 use App\Services\Accounts\ApplicationService;
@@ -127,7 +126,7 @@ class UserManageController extends Controller
         $this->revokeAll($user);
         Audit::record('user.signed_out_by_admin', $user);
 
-        return back()->with('success', 'Signed out of the app and the web portal on every device.');
+        return back()->with('success', 'Signed out on every device.');
     }
 
     /** Approve or reject straight away, whatever stage the application is at. */
@@ -186,8 +185,6 @@ class UserManageController extends Controller
 
     private function revokeAll(User $user): void
     {
-        $user->tokens()->delete();
-        UserSession::where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
         $user->forceFill(['sessions_revoked_at' => now(), 'remember_token' => Str::random(60)])->save();
     }
 }

@@ -8,11 +8,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
+    use HasFactory, Notifiable, SoftDeletes;
 
     public const STATUS_INCOMPLETE = 'incomplete';
     public const STATUS_PENDING = 'pending_approval';
@@ -43,7 +42,6 @@ class User extends Authenticatable
     public function checkRules(): HasMany { return $this->hasMany(UserCheckRule::class); }
     public function verificationRequests(): HasMany { return $this->hasMany(VerificationRequest::class); }
     public function decisions(): HasMany { return $this->hasMany(ApplicationDecision::class)->latest('id'); }
-    public function sessions(): HasMany { return $this->hasMany(UserSession::class); }
 
     public function isApproved(): bool { return $this->status === self::STATUS_APPROVED; }
 

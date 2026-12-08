@@ -116,7 +116,7 @@ class FormSchema
         return $out;
     }
 
-    /** Public schema sent to the app and portal (no request mapping details). */
+    /** Public schema sent to the portal (no request mapping details). */
     public function publicFields(): array
     {
         return array_map(fn ($f) => array_filter([

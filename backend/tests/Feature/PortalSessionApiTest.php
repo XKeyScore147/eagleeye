@@ -21,4 +21,20 @@ class PortalSessionApiTest extends TestCase
     {
         $this->postJson('/portal-api/v1/web/recharges', ['amount_paise' => 50000])->assertUnauthorized()->assertJsonPath('error.code', 'unauthenticated');
     }
+
+    public function test_signing_out_other_devices_keeps_this_browser(): void
+    {
+        $this->withoutVite();
+        $user = $this->approvedUser(0);
+        $this->actingAs($user, 'web')->withSession(['signed_in_at' => now()->subMinute()->getTimestamp()]);
+        $this->postJson('/portal-api/v1/me/sessions/revoke-others')->assertNoContent();
+        $this->assertNotNull($user->fresh()->sessions_revoked_at);
+
+        // This browser's sign-in time was moved forward, so it stays signed in.
+        $this->getJson('/portal-api/v1/wallet')->assertOk();
+
+        // A browser that signed in earlier is signed out.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($user->fresh(), 'web')->withSession(['signed_in_at' => now()->subMinute()->getTimestamp()])->get('/wallet')->assertRedirect('/login');
+    }
 }

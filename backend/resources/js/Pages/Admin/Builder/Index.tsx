@@ -13,7 +13,7 @@ export function CheckDetailsFields({ form, categories }: { form: any; categories
     return (
         <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Check name" htmlFor="name" error={form.errors.name} required><Input id="name" value={form.data.name} onChange={(e) => { set('name', e.target.value); if (!form.data.slug_touched) set('slug', e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')); }} /></Field>
-            <Field label="Slug" htmlFor="slug" error={form.errors.slug} required hint="Used in URLs and the app API."><Input id="slug" className="font-mono" value={form.data.slug} onChange={(e) => { set('slug', e.target.value); set('slug_touched', true); }} /></Field>
+            <Field label="Slug" htmlFor="slug" error={form.errors.slug} required hint="Used in URLs."><Input id="slug" className="font-mono" value={form.data.slug} onChange={(e) => { set('slug', e.target.value); set('slug_touched', true); }} /></Field>
             <Field label="Category" htmlFor="cat" error={form.errors.category_id}><Select id="cat" value={form.data.category_id ?? ''} onChange={(e) => set('category_id', e.target.value ? Number(e.target.value) : null)}><option value="">None</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
             <Field label="Icon" htmlFor="icon" error={form.errors.icon}>
                 <div className="flex items-center gap-2"><span className="grid size-10 shrink-0 place-items-center rounded-ee border border-ee-border bg-ee-bg text-ee-cyan"><CheckIcon name={form.data.icon} /></span>
@@ -25,7 +25,7 @@ export function CheckDetailsFields({ form, categories }: { form: any; categories
             <Field label="Who can use it" htmlFor="access" error={form.errors.access_policy}><Select id="access" value={form.data.access_policy} onChange={(e) => set('access_policy', e.target.value)}><option value="all">All approved users</option><option value="grant">Only users granted access</option></Select></Field>
             <Field label="Daily limit per user" htmlFor="dl" error={form.errors.daily_limit_per_user} hint="Blank for no limit."><Input id="dl" inputMode="numeric" value={form.data.daily_limit_per_user ?? ''} onChange={(e) => set('daily_limit_per_user', e.target.value === '' ? null : e.target.value)} /></Field>
             <Field label="Monthly limit per user" htmlFor="ml" error={form.errors.monthly_limit_per_user}><Input id="ml" inputMode="numeric" value={form.data.monthly_limit_per_user ?? ''} onChange={(e) => set('monthly_limit_per_user', e.target.value === '' ? null : e.target.value)} /></Field>
-            <div className="sm:col-span-2"><Field label="Description" htmlFor="desc" error={form.errors.description} hint="Shown on the check card in the app."><Textarea id="desc" rows={2} value={form.data.description ?? ''} onChange={(e) => set('description', e.target.value)} /></Field></div>
+            <div className="sm:col-span-2"><Field label="Description" htmlFor="desc" error={form.errors.description} hint="Shown on the check card customers see."><Textarea id="desc" rows={2} value={form.data.description ?? ''} onChange={(e) => set('description', e.target.value)} /></Field></div>
         </div>
     );
 }

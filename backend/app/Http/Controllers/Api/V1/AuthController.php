@@ -3,10 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\IdType;
 use App\Models\PolicyAcceptance;
 use App\Models\User;
-use App\Models\UserSession;
 use App\Models\WalletReservation;
 use App\Services\Accounts\AccountClosure;
 use App\Services\Accounts\ApplicationService;
@@ -18,35 +16,13 @@ use App\Support\GeneralSettings;
 use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
     public function __construct(private readonly ApplicationService $applications, private readonly OtpService $otp, private readonly WalletService $wallet) {}
 
-    /** Public configuration for signup (ID types, policy versions, recharge settings). */
-    public function config()
-    {
-        return response()->json([
-            'id_types' => IdType::where('active', true)->orderBy('sort_order')->get()->map(fn ($t) => [
-                'code' => $t->code, 'name' => $t->name, 'number_required' => $t->number_required,
-                'number_pattern' => $t->number_pattern, 'number_hint' => $t->number_hint, 'document_requirement' => $t->document_requirement,
-            ]),
-            'policies' => ['terms_version' => config('eagleeye.policies.terms_version'), 'privacy_version' => config('eagleeye.policies.privacy_version'), 'terms_url' => url('/legal/terms'), 'privacy_url' => url('/legal/privacy')],
-            'otp' => ['length' => config('eagleeye.otp.length'), 'resend_cooldown_seconds' => config('eagleeye.otp.resend_cooldown_seconds')],
-            'documents' => ['max_kb' => config('eagleeye.documents.max_kb'), 'types' => config('eagleeye.documents.mimes')],
-            'recharge' => [
-                'web_url' => url('/wallet'),
-                'mobile_checkout_enabled' => config('eagleeye.recharge.mobile_checkout_enabled'),
-            ],
-            'registrations_open' => (bool) GeneralSettings::get('registrations_open'),
-            'notice' => GeneralSettings::get('customer_notice') ?: null,
-            'support' => ['email' => GeneralSettings::get('support_email') ?: null, 'phone' => GeneralSettings::get('support_phone') ?: null],
-        ]);
-    }
-
-    /** Validates and creates a new account; shared by the app (token) and the web portal (session). */
+    /** Validates and creates a new account (used by the portal sign-up). */
     public function createAccount(Request $request): User
     {
         if (! GeneralSettings::get('registrations_open')) {
@@ -88,70 +64,14 @@ class AuthController extends Controller
         return $user;
     }
 
-    public function register(Request $request)
-    {
-        $user = $this->createAccount($request);
-
-        return response()->json($this->authPayload($user, $request, 'app'), 201);
-    }
-
-    public function login(Request $request)
-    {
-        $data = $request->validate([
-            'identifier' => ['required', 'string', 'max:190'],
-            'password' => ['required', 'string'],
-            'device_name' => ['nullable', 'string', 'max:100'],
-        ]);
-        $user = $this->findByIdentifier($data['identifier']);
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
-            throw new ApiError('invalid_credentials', 'The email, mobile or password is incorrect.', 401);
-        }
-
-        return response()->json($this->authPayload($user, $request, 'app'));
-    }
-
-    public function logout(Request $request)
-    {
-        $token = $request->user()->currentAccessToken();
-        if ($token && method_exists($token, 'delete')) {
-            UserSession::where('token_id', $token->id)->update(['revoked_at' => now()]);
-            $token->delete();
-        }
-
-        return response()->noContent();
-    }
-
-    public function me(Request $request)
-    {
-        return response()->json(['user' => $this->presentUser($request->user())]);
-    }
-
-    public function sessions(Request $request)
-    {
-        $current = $request->user()->currentAccessToken();
-
-        return response()->json(['data' => UserSession::where('user_id', $request->user()->id)->whereNull('revoked_at')->latest()->get()->map(fn ($s) => [
-            'id' => $s->id, 'client' => $s->client, 'device_name' => $s->device_name, 'ip_address' => $s->ip_address,
-            'created_at' => $s->created_at?->toIso8601String(), 'last_seen_at' => $s->last_seen_at?->toIso8601String(),
-            'current' => $current && isset($current->id) && $s->token_id === $current->id,
-        ])]);
-    }
-
-    public function revokeSession(Request $request, int $id)
-    {
-        $session = UserSession::where('user_id', $request->user()->id)->whereKey($id)->firstOrFail();
-        $request->user()->tokens()->whereKey($session->token_id)->delete();
-        $session->update(['revoked_at' => now()]);
-
-        return response()->noContent();
-    }
-
+    /** Signs out every other browser: sessions that started before now are ended by EnsureSessionNotRevoked. */
     public function revokeOtherSessions(Request $request)
     {
-        $current = $request->user()->currentAccessToken();
-        $currentId = $current && isset($current->id) ? $current->id : null;
-        $request->user()->tokens()->when($currentId, fn ($q) => $q->whereKeyNot($currentId))->delete();
-        UserSession::where('user_id', $request->user()->id)->when($currentId, fn ($q) => $q->where('token_id', '!=', $currentId))->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        $now = now();
+        $request->user()->forceFill(['sessions_revoked_at' => $now])->save();
+        if ($request->hasSession()) {
+            $request->session()->put('signed_in_at', $now->getTimestamp());
+        }
 
         return response()->noContent();
     }
@@ -185,8 +105,7 @@ class AuthController extends Controller
         $user = $this->findByIdentifier($data['identifier']) ?? throw new ApiError('otp_invalid', 'Incorrect code.', 422);
         $this->otp->verify($user, str_contains($data['identifier'], '@') ? 'email' : 'sms', $data['code'], 'password_reset');
         $user->update(['password' => $data['password']]);
-        $user->tokens()->delete();
-        UserSession::where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        $user->forceFill(['sessions_revoked_at' => now()])->save();
         Audit::record('account.password_reset', $user, [], $user);
 
         return response()->json(['message' => 'Password updated. Sign in with your new password.']);
@@ -195,7 +114,7 @@ class AuthController extends Controller
     public function changePassword(Request $request)
     {
         $data = $request->validate([
-            'current_password' => ['required', 'current_password:sanctum'],
+            'current_password' => ['required', 'current_password:web'],
             'password' => ['required', 'string', Password::min(8)->letters()->numbers(), 'different:current_password'],
         ]);
         $request->user()->update(['password' => $data['password']]);
@@ -243,7 +162,7 @@ class AuthController extends Controller
 
     public function deleteAccount(Request $request)
     {
-        $request->validate(['password' => ['required', 'current_password:sanctum'], 'confirm' => ['accepted']]);
+        $request->validate(['password' => ['required', 'current_password:web'], 'confirm' => ['accepted']]);
         $user = $request->user();
         if (WalletReservation::where('user_id', $user->id)->where('status', 'active')->exists()) {
             throw new ApiError('checks_in_progress', 'Wait for your running checks to finish before deleting your account.', 409);
@@ -280,18 +199,6 @@ class AuthController extends Controller
         $mobile = Phone::normalize($identifier);
 
         return $mobile ? User::where('mobile', $mobile)->first() : null;
-    }
-
-    private function authPayload(User $user, Request $request, string $client): array
-    {
-        $device = $request->input('device_name') ?: ($client === 'app' ? 'EagleEye app' : 'Web');
-        $token = $user->createToken($client.':'.mb_substr($device, 0, 80));
-        UserSession::create([
-            'user_id' => $user->id, 'token_id' => $token->accessToken->id, 'client' => $client, 'device_name' => $device,
-            'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 250), 'last_seen_at' => now(),
-        ]);
-
-        return ['token' => $token->plainTextToken, 'token_type' => 'Bearer', 'user' => $this->presentUser($user)];
     }
 
     public function presentUser(User $user): array

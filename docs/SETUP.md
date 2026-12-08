@@ -1,9 +1,8 @@
 # EagleEye: local and staging setup
 
 ```
-backend/   Laravel 13 API, customer web portal and super admin panel (Inertia + React + TypeScript)
-mobile/    Flutter app (iPhone and Android)
-docs/      openapi.yaml (API v1), this guide
+backend/   Laravel 13 backend, customer web portal (installable PWA) and super admin panel (Inertia + React + TypeScript)
+docs/      this guide and check setup files
 ```
 
 ## Requirements
@@ -15,7 +14,6 @@ docs/      openapi.yaml (API v1), this guide
 | Node.js | 20+ (to build the web assets) | build step only |
 | MySQL | 8.0+ (or SQLite for a quick start) | 8.0+ |
 | Redis | 6+ (or the database driver for a quick start) | 6+ |
-| Flutter | 3.50+ for `mobile/` | CI only |
 
 ---
 
@@ -68,7 +66,7 @@ php artisan schedule:work
 | Account Reviewer | `/admin/login` | `reviewer@eagleeye.local` | `EagleEye-Staff-2026` |
 | Billing Admin | `/admin/login` | `billing@eagleeye.local` | `EagleEye-Staff-2026` |
 | API Manager | `/admin/login` | `api@eagleeye.local` | `EagleEye-Staff-2026` |
-| Approved demo user (₹500 promotional credit) | `/login` or the app | `demo@eagleeye.local` / `+919876543210` | `EagleEye-Demo-2026` |
+| Approved demo user (₹500 promotional credit) | `/login` | `demo@eagleeye.local` / `+919876543210` | `EagleEye-Demo-2026` |
 | Pending approval user | `/login` | `pending@eagleeye.local` | `EagleEye-Demo-2026` |
 | Incomplete signup | `/login` | `incomplete@eagleeye.local` | `EagleEye-Demo-2026` |
 
@@ -101,23 +99,11 @@ The admin API Builder test panel uses the same fixtures when its environment is 
 cd backend
 php artisan test              # PHPUnit: billing, idempotency, webhooks, approvals, ownership, builder, SSRF guard
 npx tsc --noEmit              # web portal and admin types
-
-cd ../mobile
-flutter analyze
-flutter test                  # widget flow test
-# Contract test against a running, freshly seeded backend:
-flutter test test/api_contract_test.dart --dart-define=CONTRACT_API=http://localhost:8000/api/v1
 ```
 
-### Mobile app against the local backend
+### Opening it on your phone
 
-```bash
-cd mobile
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1    # Android emulator
-flutter run --dart-define=API_BASE_URL=http://localhost:8000/api/v1   # iOS simulator
-```
-
-For a physical phone, run `php artisan serve --host=0.0.0.0` and use your computer's LAN IP. Android allows plain HTTP in debug builds only.
+Run `php artisan serve --host=0.0.0.0` and open `http://<your computer's LAN IP>:8000` on the phone (same Wi-Fi). Everything works over plain HTTP except installing to the home screen, which needs HTTPS.
 
 ---
 
@@ -134,7 +120,6 @@ APP_ENV=staging
 APP_DEBUG=false
 APP_URL=https://staging.example.com
 SESSION_SECURE_COOKIE=true
-SANCTUM_STATEFUL_DOMAINS=staging.example.com
 
 DB_CONNECTION=mysql            # plus DB_HOST / DB_DATABASE / DB_USERNAME / DB_PASSWORD
 CACHE_STORE=redis
@@ -215,7 +200,7 @@ Outbound calls go only to HTTPS hosts listed on the credential (plus the optiona
 
 ## Installable app (PWA)
 
-The customer portal is also the mobile app: customers open your site and install it to the home screen.
+The customer portal is the mobile app: customers open your site and install it to the home screen.
 
 - **HTTPS is required** for installing on Android and for the offline page (service worker). On a plain `http://` LAN address the portal still works, and iPhone "Add to Home Screen" still works, but Android shows no Install button.
 - **iPhone:** Safari → Share → Add to Home Screen. The portal shows this guide itself (banner on each page, and under Profile & security).

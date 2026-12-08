@@ -807,7 +807,7 @@ function PublishStep({ check, draft, problems, versions, dirty, save }: { check:
                     {problems.length > 0 ? (
                         <Alert tone="rose" title="Fix these before publishing"><ul className="list-disc pl-5">{problems.map((p, i) => <li key={i}>{p}</li>)}</ul></Alert>
                     ) : (
-                        <Alert tone="green" title="Ready to publish">Publishing makes this version live in the app and web portal immediately. Runs already in progress keep the version they started with.</Alert>
+                        <Alert tone="green" title="Ready to publish">Publishing makes this version live for customers immediately. Runs already in progress keep the version they started with.</Alert>
                     )}
                     {!hasSuccessSample && <p className="mt-3 flex items-center gap-1 text-sm text-ee-amber"><AlertTriangle className="size-4" />No successful test response is saved yet. Run a test and save it as the Found sample.</p>}
                     <div className="mt-4 flex justify-end"><Button disabled={problems.length > 0} onClick={async () => { if (dirty && !(await save())) return; setConfirm(true); }}><Rocket className="size-4" />Publish</Button></div>
@@ -829,7 +829,7 @@ function PublishStep({ check, draft, problems, versions, dirty, save }: { check:
                 </Table>
             </Card>
             <Modal open={confirm} onClose={() => setConfirm(false)} title={`Publish ${check.name} v${draft?.version}?`} footer={<><Button variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button><Button loading={busy} onClick={() => { setBusy(true); router.post(`/admin/api-builder/versions/${draft!.id}/publish`, {}, { onFinish: () => { setBusy(false); setConfirm(false); } }); }}><CheckCircle2 className="size-4" />Publish now</Button></>}>
-                <p className="text-sm">The new form and result layout appear in the app on the next catalog refresh. This is recorded in the audit log.</p>
+                <p className="text-sm">Customers see the new form and result layout the next time they open the check. This is recorded in the audit log.</p>
             </Modal>
             <Modal open={!!rollback} onClose={() => setRollback(null)} title={`Roll back to v${rollback?.version}?`} footer={<><Button variant="ghost" onClick={() => setRollback(null)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => { setBusy(true); router.post(`/admin/api-builder/${check.id}/rollback/${rollback!.id}`, {}, { onFinish: () => { setBusy(false); setRollback(null); } }); }}>Roll back</Button></>}>
                 <p className="text-sm">Version {rollback?.version} becomes live again. The current version is kept in history.</p>

@@ -60,7 +60,7 @@ class UserController extends Controller
                 'deleted' => $user->trashed() ? [
                     'at' => $user->deleted_at->toIso8601String(), 'email' => $user->deleted_email, 'mobile' => $user->deleted_mobile, 'reason' => $user->deletion_reason,
                     'by' => match (true) {
-                        $user->deleted_by === 'customer' => 'The customer (from the app)',
+                        $user->deleted_by === 'customer' => 'The customer',
                         str_starts_with((string) $user->deleted_by, 'admin:') => 'Staff: '.(\App\Models\Admin::find((int) substr($user->deleted_by, 6))?->name ?? 'admin'),
                         default => 'Unknown',
                     },
@@ -87,10 +87,6 @@ class UserController extends Controller
                 'review' => $admin->hasPermission('applications.review'),
                 'manage' => $admin->hasPermission('users.manage'),
             ],
-            'sessions' => \App\Models\UserSession::where('user_id', $user->id)->latest()->limit(10)->get()->map(fn ($x) => [
-                'id' => $x->id, 'client' => $x->client, 'device_name' => $x->device_name, 'ip_address' => $x->ip_address,
-                'created_at' => $x->created_at?->toIso8601String(), 'last_seen_at' => $x->last_seen_at?->toIso8601String(), 'revoked' => (bool) $x->revoked_at,
-            ]),
             'history' => $events->map(fn ($e) => [
                 'id' => $e->id, 'action' => $e->action, 'at' => $e->created_at?->toIso8601String(),
                 'actor' => match ($e->actor_type) { 'admin' => $names[$e->actor_id] ?? 'Admin', 'user' => 'Customer', default => 'System' },

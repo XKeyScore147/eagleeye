@@ -103,7 +103,7 @@ class ApplicationService
         });
     }
 
-    /** Ordered checklist the app uses to resume signup and to highlight requested fields. */
+    /** Ordered checklist the portal uses to resume signup and to highlight requested fields. */
     public function requirements(User $user): array
     {
         $app = $this->forUser($user)->load('idType');
@@ -196,7 +196,7 @@ class ApplicationService
                     ->update(['purge_after' => now()->addDays(config('eagleeye.documents.retention_days_after_decision'))]);
             }
             if ($action === 'suspend') {
-                $user->tokens()->where('name', 'like', 'web%')->delete();
+                $user->forceFill(['sessions_revoked_at' => now()])->save();
             }
         });
 

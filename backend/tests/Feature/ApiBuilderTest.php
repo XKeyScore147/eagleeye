@@ -76,8 +76,8 @@ CURL;
         // The existing app sees it immediately with the configured form, price and result layout.
         $user = $this->approvedUser(50000);
         $this->actingAsUser($user);
-        $this->getJson('/api/v1/checks')->assertOk()->assertJsonFragment(['slug' => 'gstin-verification', 'name' => 'GSTIN Verification']);
-        $this->getJson('/api/v1/checks/gstin-verification')->assertOk()
+        $this->getJson('/portal-api/v1/checks')->assertOk()->assertJsonFragment(['slug' => 'gstin-verification', 'name' => 'GSTIN Verification']);
+        $this->getJson('/portal-api/v1/checks/gstin-verification')->assertOk()
             ->assertJsonPath('data.price.paise', 850)
             ->assertJsonPath('data.form.fields.0.key', 'gstin')
             ->assertJsonPath('data.action_label', 'Run check for ₹8.50')

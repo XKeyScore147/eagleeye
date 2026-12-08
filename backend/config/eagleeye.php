@@ -49,8 +49,6 @@ return [
         'max_paise' => (int) env('RECHARGE_MAX_PAISE', 10000000),  // ₹1,00,000
         'presets_paise' => [50000, 100000, 250000, 500000],
         'pending_expiry_hours' => 24,
-        // The app pays with Razorpay's native checkout (razorpay_flutter).
-        'mobile_checkout_enabled' => (bool) env('MOBILE_CHECKOUT_ENABLED', true),
     ],
 
     'manual_credit' => [

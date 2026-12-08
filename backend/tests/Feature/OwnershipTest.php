@@ -19,36 +19,34 @@ class OwnershipTest extends TestCase
 
         $ref = $this->runCheck($alice, 'pan-verification', ['pan' => 'ABCDE1234F'])->assertCreated()->json('data.reference');
         $this->actingAsUser($alice);
-        $recharge = $this->postJson('/api/v1/web/recharges', ['amount_paise' => 50000])->json('data.recharge_id');
+        $recharge = $this->postJson('/portal-api/v1/web/recharges', ['amount_paise' => 50000])->json('data.recharge_id');
 
         $this->actingAsUser($bob);
-        $this->getJson("/api/v1/runs/$ref")->assertNotFound();
-        $this->assertSame([], $this->getJson('/api/v1/runs')->json('data'));
-        $this->getJson("/api/v1/web/recharges/$recharge")->assertNotFound();
-        $this->getJson("/api/v1/web/recharges/$recharge/receipt")->assertNotFound();
-        $this->postJson("/api/v1/web/recharges/$recharge/simulate")->assertNotFound();
+        $this->getJson("/portal-api/v1/runs/$ref")->assertNotFound();
+        $this->assertSame([], $this->getJson('/portal-api/v1/runs')->json('data'));
+        $this->getJson("/portal-api/v1/web/recharges/$recharge")->assertNotFound();
+        $this->getJson("/portal-api/v1/web/recharges/$recharge/receipt")->assertNotFound();
+        $this->postJson("/portal-api/v1/web/recharges/$recharge/simulate")->assertNotFound();
         $order = RechargeOrder::find($recharge);
-        $this->postJson("/api/v1/web/recharges/$recharge/confirm", ['razorpay_order_id' => $order->razorpay_order_id, 'razorpay_payment_id' => 'pay_x', 'razorpay_signature' => 'x'])->assertNotFound();
-        $this->assertSame(1, $this->getJson('/api/v1/wallet/transactions')->json('meta.total'));
-        $this->assertSame(50000, $this->getJson('/api/v1/wallet')->json('data.posted.paise'));
-        $this->assertStringNotContainsString($alice->email, $this->getJson('/api/v1/me/application')->getContent());
+        $this->postJson("/portal-api/v1/web/recharges/$recharge/confirm", ['razorpay_order_id' => $order->razorpay_order_id, 'razorpay_payment_id' => 'pay_x', 'razorpay_signature' => 'x'])->assertNotFound();
+        $this->assertSame(1, $this->getJson('/portal-api/v1/wallet/transactions')->json('meta.total'));
+        $this->assertSame(50000, $this->getJson('/portal-api/v1/wallet')->json('data.posted.paise'));
+        $this->assertStringNotContainsString($alice->email, $this->getJson('/portal-api/v1/me/application')->getContent());
 
         // Documents: Bob cannot delete Alice's document id.
         $alice->update(['status' => 'incomplete']);
         $this->actingAsUser($alice->fresh());
-        $docId = $this->post('/api/v1/me/application/documents', ['document' => UploadedFile::fake()->image('id.jpg')], ['Accept' => 'application/json'])->json('document.id');
+        $docId = $this->post('/portal-api/v1/me/application/documents', ['document' => UploadedFile::fake()->image('id.jpg')], ['Accept' => 'application/json'])->json('document.id');
         $bob->update(['status' => 'incomplete']);
         $this->actingAsUser($bob->fresh());
-        $this->deleteJson("/api/v1/me/application/documents/$docId")->assertNotFound();
+        $this->deleteJson("/portal-api/v1/me/application/documents/$docId")->assertNotFound();
         $this->assertNull(UserIdDocument::find($docId)->superseded_at);
 
-        // Sessions are user-scoped too.
-        $this->deleteJson('/api/v1/me/sessions/999999')->assertNotFound();
     }
 
     public function test_unauthenticated_requests_are_rejected(): void
     {
-        foreach (['/api/v1/me', '/api/v1/wallet', '/api/v1/runs', '/api/v1/checks', '/api/v1/me/application'] as $url) {
+        foreach (['/portal-api/v1/wallet', '/portal-api/v1/runs', '/portal-api/v1/checks', '/portal-api/v1/me/application'] as $url) {
             $this->getJson($url)->assertUnauthorized()->assertJsonPath('error.code', 'unauthenticated');
         }
     }
@@ -58,7 +56,7 @@ class OwnershipTest extends TestCase
         Storage::fake('private');
         $user = $this->approvedUser(0, ['status' => 'incomplete']);
         $this->actingAsUser($user);
-        $docId = $this->post('/api/v1/me/application/documents', ['document' => UploadedFile::fake()->image('id.jpg')], ['Accept' => 'application/json'])->assertCreated()->json('document.id');
+        $docId = $this->post('/portal-api/v1/me/application/documents', ['document' => UploadedFile::fake()->image('id.jpg')], ['Accept' => 'application/json'])->assertCreated()->json('document.id');
         $doc = UserIdDocument::find($docId);
         $this->assertStringStartsWith('id-documents/', $doc->path);
         Storage::disk('private')->assertExists($doc->path);

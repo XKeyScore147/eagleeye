@@ -18,7 +18,6 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->statefulApi();
         $middleware->web(append: [\App\Http\Middleware\HandleInertiaRequests::class]);
         $middleware->append(\App\Http\Middleware\ApiSecurityHeaders::class);
         $middleware->alias([

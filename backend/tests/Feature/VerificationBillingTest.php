@@ -69,10 +69,10 @@ class VerificationBillingTest extends TestCase
 
         $res = $this->runCheck($user, 'pan-verification', ['pan' => 'TIMEO1234T'])->assertStatus(202)->assertJsonPath('data.status', 'pending');
         $this->assertSame(['posted' => 50000, 'reserved' => 1000, 'available' => 49000], $this->balances($user));
-        $this->getJson('/api/v1/wallet')->assertJsonPath('data.available.paise', 49000)->assertJsonPath('data.reserved.paise', 1000);
+        $this->getJson('/portal-api/v1/wallet')->assertJsonPath('data.available.paise', 49000)->assertJsonPath('data.reserved.paise', 1000);
 
         app(VerificationService::class)->execute(VerificationRequest::first()->id);
-        $this->getJson('/api/v1/runs/'.$res->json('data.reference'))->assertJsonPath('data.outcome', 'failed');
+        $this->getJson('/portal-api/v1/runs/'.$res->json('data.reference'))->assertJsonPath('data.outcome', 'failed');
         $this->assertSame(50000, $this->balances($user)['available']);
     }
 
@@ -172,7 +172,7 @@ class VerificationBillingTest extends TestCase
 
         $res = $this->actingAs($user, 'web')
             ->withHeaders(['Origin' => 'http://localhost', 'Referer' => 'http://localhost/checks/pan-verification', 'Idempotency-Key' => 'portal-session-1'])
-            ->postJson('/api/v1/checks/pan-verification/runs', ['inputs' => ['pan' => 'ABCDE1234F'], 'consent_accepted' => true]);
+            ->postJson('/portal-api/v1/checks/pan-verification/runs', ['inputs' => ['pan' => 'ABCDE1234F'], 'consent_accepted' => true]);
 
         $res->assertCreated()->assertJsonPath('data.outcome', 'verified');
         $this->assertSame('web', \App\Models\VerificationRequest::firstWhere('reference', $res->json('data.reference'))->client);

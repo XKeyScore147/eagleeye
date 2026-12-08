@@ -1,6 +1,6 @@
 <?php
 
-/* Customer API routes, mounted for the app (/api/v1, token) and the portal (/portal-api/v1, session). */
+/* Customer API for the web portal, mounted at /portal-api/v1 on the browser session (routes/web.php). */
 
 use App\Http\Controllers\Api\V1\ApplicationController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -10,11 +10,7 @@ use App\Http\Controllers\Api\V1\RechargeController;
 use App\Http\Controllers\Api\V1\WalletController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('auth/logout', [AuthController::class, 'logout']);
-Route::get('me', [AuthController::class, 'me']);
 Route::post('me/password', [AuthController::class, 'changePassword']);
-Route::get('me/sessions', [AuthController::class, 'sessions']);
-Route::delete('me/sessions/{id}', [AuthController::class, 'revokeSession'])->whereNumber('id');
 Route::post('me/sessions/revoke-others', [AuthController::class, 'revokeOtherSessions']);
 Route::post('me/contact-change', [AuthController::class, 'requestContactChange'])->middleware('throttle:otp');
 Route::post('me/contact-change/verify', [AuthController::class, 'verifyContactChange'])->middleware('throttle:otp');
@@ -36,7 +32,6 @@ Route::post('checks/{slug}/runs', [CheckController::class, 'run'])->middleware('
 Route::get('runs', [CheckController::class, 'runs']);
 Route::get('runs/{reference}', [CheckController::class, 'showRun']);
 
-Route::post('web-login-link', [\App\Http\Controllers\WebLinkController::class, 'issue'])->middleware('throttle:otp');
 Route::get('wallet', [WalletController::class, 'show']);
 Route::get('wallet/transactions', [WalletController::class, 'transactions']);
 Route::get('wallet/transactions/export', [WalletController::class, 'export']);

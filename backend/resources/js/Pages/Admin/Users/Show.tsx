@@ -17,12 +17,11 @@ type Props = {
     runs: { reference: string; check: string; outcome: string | null; status: string; charged: string; failure_code: string | null; at: string }[];
     credit_methods: Record<string, string>;
     can: { adjust_wallet: boolean; pricing: boolean; suspend: boolean; review: boolean; manage: boolean };
-    sessions: { id: number; client: string; device_name: string | null; ip_address: string | null; created_at: string | null; last_seen_at: string | null; revoked: boolean }[];
     history: { id: number; action: string; actor: string; at: string | null }[];
     request_key: string;
 };
 
-export default function Show({ profile, wallet, ledger, checks, runs, credit_methods, can, request_key, sessions, history }: Props) {
+export default function Show({ profile, wallet, ledger, checks, runs, credit_methods, can, request_key, history }: Props) {
     const [modal, setModal] = useState<null | 'edit' | 'password' | 'delete' | 'reject'>(null);
     const edit = useForm({ name: profile.name, email: profile.email, mobile: profile.mobile, mark_verified: true });
     const pw = useForm({ password: '', sign_out: true });
@@ -125,18 +124,6 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
                         </Table>
                     </Card>
 
-                    <Card title="Sign-ins">
-                        <Table head={['Device', 'Client', 'IP', 'Signed in', 'Last seen', '']} empty={sessions.length === 0 ? <p className="p-4 text-sm text-ee-muted">No app sign-ins yet.</p> : undefined}>
-                            {sessions.map((x) => (
-                                <tr key={x.id}>
-                                    <Td>{x.device_name ?? '—'}</Td><Td>{x.client}</Td><Td mono>{x.ip_address ?? '—'}</Td>
-                                    <Td className="text-xs">{x.created_at ? formatDate(x.created_at) : '—'}</Td><Td className="text-xs">{x.last_seen_at ? formatDate(x.last_seen_at) : '—'}</Td>
-                                    <Td>{x.revoked ? <Badge tone="neutral" icon={false}>Signed out</Badge> : <Badge tone="green" icon={false}>Active</Badge>}</Td>
-                                </tr>
-                            ))}
-                        </Table>
-                    </Card>
-
                     <Card title="Account history">
                         {history.length === 0 ? <p className="text-sm text-ee-muted">Nothing recorded yet.</p> : (
                             <ol className="space-y-2 text-sm">
@@ -156,7 +143,7 @@ export default function Show({ profile, wallet, ledger, checks, runs, credit_met
                                 {profile.status !== 'rejected' && profile.status !== 'approved' && profile.status !== 'suspended' && <Button variant="secondary" onClick={() => { rej.reset(); setModal('reject'); }}><ShieldOff className="size-4" />Reject</Button>}
                                 {!(profile.email_verified && profile.mobile_verified) && <Button variant="secondary" onClick={() => post(`/admin/users/${profile.id}/verify-contact`, { field: 'both', verified: true }, 'Mark the email and mobile as verified? Do this only if you confirmed them yourself.')}><BadgeCheck className="size-4" />Approve contact details</Button>}
                                 <Button variant="secondary" onClick={() => { pw.reset(); pw.clearErrors(); setModal('password'); }}><KeyRound className="size-4" />Set new password</Button>
-                                <Button variant="secondary" onClick={() => post(`/admin/users/${profile.id}/sign-out`, {}, 'Sign this customer out of the app and the web portal on every device?')}><LogOut className="size-4" />Sign out everywhere</Button>
+                                <Button variant="secondary" onClick={() => post(`/admin/users/${profile.id}/sign-out`, {}, 'Sign this customer out on every device?')}><LogOut className="size-4" />Sign out everywhere</Button>
                                 {can.review && <Link href={`/admin/approvals/${profile.id}`} className="text-center text-sm text-ee-cyan hover:underline">Suspend / reinstate and documents →</Link>}
                                 <Button variant="danger" onClick={() => { del.reset(); del.clearErrors(); setModal('delete'); }}><Trash2 className="size-4" />Delete customer</Button>
                             </div>

@@ -24,8 +24,10 @@ class UserManagementTest extends TestCase
         $this->assertNotNull($user->email_verified_at);
         $this->assertTrue(Hash::check(session('generated_password'), $user->password));
 
-        // The customer can sign in to the app with it.
-        $this->postJson('/api/v1/auth/login', ['identifier' => 'c1@example.test', 'password' => session('generated_password'), 'device_name' => 'test'])->assertOk();
+        // The customer can sign in to the portal with it.
+        $password = session('generated_password');
+        $this->app['auth']->forgetGuards();
+        $this->post('/login', ['identifier' => 'c1@example.test', 'password' => $password])->assertSessionHasNoErrors()->assertRedirect('/');
     }
 
     public function test_editing_contacts_and_manual_verification(): void
@@ -52,11 +54,10 @@ class UserManagementTest extends TestCase
         $this->put("/admin/users/{$user->id}/profile", ['name' => 'X Y', 'email' => $other->email, 'mobile' => $user->mobile])->assertSessionHasErrors('email');
     }
 
-    public function test_password_reset_and_sign_out_end_app_and_web_sessions(): void
+    public function test_password_reset_and_sign_out_end_web_sessions(): void
     {
         $this->withoutVite();
         $user = $this->approvedUser(0);
-        $token = $user->createToken('app:test')->plainTextToken;
 
         $this->actingAs($user, 'web')->withSession(['signed_in_at' => now()->subMinute()->getTimestamp()])->get('/wallet')->assertOk();
         $this->travel(1)->seconds();
@@ -64,10 +65,8 @@ class UserManagementTest extends TestCase
         $this->actingAsAdmin();
         $this->post("/admin/users/{$user->id}/password", ['password' => 'NewPass1234', 'sign_out' => true])->assertSessionHasNoErrors();
         $this->assertTrue(Hash::check('NewPass1234', $user->fresh()->password));
-        $this->assertSame(0, $user->tokens()->count());
 
         $this->app['auth']->forgetGuards();
-        $this->withToken($token)->getJson('/api/v1/me')->assertUnauthorized();
         $this->actingAs($user->fresh(), 'web')->withSession(['signed_in_at' => now()->subMinute()->getTimestamp()])->get('/wallet')->assertRedirect('/login');
     }
 
@@ -121,7 +120,7 @@ class UserManagementTest extends TestCase
         $user = $this->approvedUser(0);
         $user->update(['password' => 'Password123']);
         $email = $user->email;
-        $this->actingAs($user, 'sanctum')->postJson('/api/v1/me/delete', ['password' => 'Password123', 'confirm' => true])->assertNoContent();
+        $this->actingAs($user, 'web')->postJson('/portal-api/v1/me/delete', ['password' => 'Password123', 'confirm' => true])->assertNoContent();
         $gone = User::withTrashed()->find($user->id);
         $this->assertSame($email, $gone->deleted_email);
         $this->assertSame('customer', $gone->deleted_by);

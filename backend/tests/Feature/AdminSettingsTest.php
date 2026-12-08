@@ -59,8 +59,13 @@ class AdminSettingsTest extends TestCase
         $this->actingAsAdmin();
         $this->post('/admin/settings/general', ['registrations_open' => false, 'registrations_closed_message' => 'Paused for maintenance.', 'customer_notice' => 'Vehicle checks are slow today.', 'support_email' => 'help@example.test'])->assertSessionHasNoErrors();
 
-        $this->getJson('/api/v1/config')->assertJsonPath('registrations_open', false)->assertJsonPath('notice', 'Vehicle checks are slow today.')->assertJsonPath('support.email', 'help@example.test');
-        $this->postJson('/api/v1/auth/register', ['name' => 'Test Person', 'email' => 'new@example.test', 'mobile' => '+919800000009', 'password' => 'Password123'])
-            ->assertForbidden()->assertJsonPath('error.code', 'registrations_closed')->assertJsonPath('error.message', 'Paused for maintenance.');
+        $this->app['auth']->forgetGuards();
+        $page = $this->withoutVite()->get('/register')->assertOk()->viewData('page')['props'];
+        $this->assertFalse($page['open']);
+        $this->assertSame('Paused for maintenance.', $page['closed_message']);
+        $this->assertSame('Vehicle checks are slow today.', $page['app']['notice']);
+        $this->post('/register', ['name' => 'Test Person', 'email' => 'new@example.test', 'mobile' => '+919800000009', 'password' => 'Password123'])
+            ->assertSessionHasErrors(['name' => 'Paused for maintenance.']);
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.test']);
     }
 }

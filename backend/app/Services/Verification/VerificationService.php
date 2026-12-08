@@ -37,7 +37,7 @@ class VerificationService
      * Steps 1–3 of the execution flow: resolve, validate, then create the request and reserve the
      * price in one transaction. Replaying the same idempotency key returns the original request.
      */
-    public function submit(User $user, string $slug, array $payload, string $idempotencyKey, string $client = 'app'): VerificationRequest
+    public function submit(User $user, string $slug, array $payload, string $idempotencyKey, string $client = 'web'): VerificationRequest
     {
         if (! preg_match('/^[A-Za-z0-9_\-:.]{8,100}$/', $idempotencyKey)) {
             throw new ApiError('idempotency_key_invalid', 'Send an Idempotency-Key of 8–100 letters, digits, dashes or underscores.', 400);

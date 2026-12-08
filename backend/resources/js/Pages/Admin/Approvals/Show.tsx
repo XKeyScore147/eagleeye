@@ -111,7 +111,7 @@ export default function Show({ applicant, application, documents, requirements, 
                         </Field>
                     )}
                     {action !== 'approve' && action !== 'reinstate' && (
-                        <Field label="Message to the applicant" htmlFor="reason" error={form.errors.reason} required hint="Shown in the app and in the notification.">
+                        <Field label="Message to the applicant" htmlFor="reason" error={form.errors.reason} required hint="Shown to the customer when they sign in, and in the notification.">
                             <Textarea id="reason" rows={3} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />
                         </Field>
                     )}

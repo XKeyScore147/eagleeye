@@ -27,12 +27,12 @@ class NotificationService
             'sms' => ['body' => 'EagleEye: your account is approved. Fund your wallet to start running checks.'],
         ],
         'application_more_info' => [
-            'email' => ['subject' => 'EagleEye needs more information', 'body' => "Hi {{name}},\n\nOur reviewer needs a few updates before approving your account:\n\n{{message}}\n\nOpen the EagleEye app to update your application.\n\n— EagleEye"],
-            'sms' => ['body' => 'EagleEye: we need more information to approve your account. Open the app to update your application.'],
+            'email' => ['subject' => 'EagleEye needs more information', 'body' => "Hi {{name}},\n\nOur reviewer needs a few updates before approving your account:\n\n{{message}}\n\nSign in to EagleEye to update your application.\n\n— EagleEye"],
+            'sms' => ['body' => 'EagleEye: we need more information to approve your account. Sign in to EagleEye to update your application.'],
         ],
         'application_rejected' => [
             'email' => ['subject' => 'Update on your EagleEye application', 'body' => "Hi {{name}},\n\nWe could not approve your EagleEye account.\n\n{{message}}\n\n— EagleEye"],
-            'sms' => ['body' => 'EagleEye: we could not approve your account. Check your email or the app for details.'],
+            'sms' => ['body' => 'EagleEye: we could not approve your account. Check your email or sign in to EagleEye for details.'],
         ],
         'account_suspended' => [
             'email' => ['subject' => 'Your EagleEye account is suspended', 'body' => "Hi {{name}},\n\nYour EagleEye account has been suspended. New checks and recharges are blocked.\n\n{{message}}\n\n— EagleEye"],
