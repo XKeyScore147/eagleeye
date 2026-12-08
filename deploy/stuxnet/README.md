@@ -349,7 +349,7 @@ set `ALERT_CMD` in `/etc/eagleeye/deploy.conf` to a small wrapper.
 | Requirement | How EagleEye meets it |
 | --- | --- |
 | Secure environment variables | `shared/.env` is mode 600, owned by `eagleeye`, outside the web root, and never in git. Config is cached at deploy, so `.env` isn't read per request. |
-| Authentication and authorization | Customer and staff guards are separate. Staff need TOTP two-factor (`ADMIN_MFA_REQUIRED=true`), and every admin route checks a role permission. Customers can only reach their own runs, wallet, recharges and documents (`OwnershipTest`). |
+| Authentication and authorization | Customer and staff guards are separate. Staff two-factor sign-in is chosen by a super admin (off, email code, WhatsApp code or authenticator app; `ADMIN_2FA_DEFAULT` until first changed), and every admin route checks a role permission. Customers can only reach their own runs, wallet, recharges and documents (`OwnershipTest`). |
 | Rate limiting | Per IP or user: sign-in 10/min, OTP 12/min plus a 60 s resend cooldown and 5/hour, check runs 30/min, API 120/min, admin sign-in 5/min. The real client IP comes from the tunnel. |
 | Input validation | Server-side validation on every endpoint. Check inputs are validated against each check's published schema. Uploads are limited by type and size (5 MB). |
 | Audit logging | Staff and customer actions go to `audit_events` (Admin → Audit Logs). Viewing an ID document is itself audited. |

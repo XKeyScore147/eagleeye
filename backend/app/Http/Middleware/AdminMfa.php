@@ -5,7 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 
-/** Admins must enrol in and pass TOTP MFA each session before reaching the panel. */
+/** Staff pass the two-factor step a super admin chose (none, emailed/WhatsApp code, or authenticator app) once per session. */
 class AdminMfa
 {
     public function handle(Request $request, Closure $next)
@@ -19,16 +19,13 @@ class AdminMfa
 
             return redirect()->route('admin.login');
         }
-        if (! config('eagleeye.admin.mfa_required')) {
+        $mode = app(\App\Services\Accounts\StaffTwoFactor::class)->mode();
+        if ($mode === 'off' || $request->session()->get('admin_mfa_passed') === $admin->id) {
             return $next($request);
         }
-        if (! $admin->mfa_confirmed_at) {
+        if ($mode === 'authenticator' && ! $admin->mfa_confirmed_at) {
             return redirect()->route('admin.mfa.setup');
         }
-        if ($request->session()->get('admin_mfa_passed') !== $admin->id) {
-            return redirect()->route('admin.mfa.challenge');
-        }
-
-        return $next($request);
+        return redirect()->route('admin.mfa.challenge');
     }
 }

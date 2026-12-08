@@ -55,6 +55,24 @@ Artisan::command('eagleeye:create-admin {email} {name} {role}', function (string
     $this->info("Staff account $email ready. MFA enrolment is required at first sign-in.");
 })->purpose('Create or update a staff account');
 
+Artisan::command('eagleeye:staff-2fa {mode? : off, email, whatsapp or authenticator}', function (?string $mode = null) {
+    $tf = app(\App\Services\Accounts\StaffTwoFactor::class);
+    if ($mode === null) {
+        $this->line('Staff two-factor sign-in: '.$tf->mode());
+
+        return 0;
+    }
+    if (! in_array($mode, \App\Services\Accounts\StaffTwoFactor::MODES, true)) {
+        $this->error('Use one of: '.implode(', ', \App\Services\Accounts\StaffTwoFactor::MODES));
+
+        return 1;
+    }
+    $before = $tf->mode();
+    $tf->setMode($mode);
+    \App\Support\Audit::record('admin.two_factor_changed', null, ['from' => $before, 'to' => $mode, 'via' => 'server command']);
+    $this->info("Staff two-factor sign-in: $before -> $mode");
+})->purpose('Show or set staff two-factor sign-in (emergency switch if codes stop arriving)');
+
 Artisan::command('eagleeye:admin-count', function () {
     $this->line((string) Admin::count());
 })->purpose('Print the number of staff accounts (used by the installer)');

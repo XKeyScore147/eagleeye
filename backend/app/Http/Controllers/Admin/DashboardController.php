@@ -155,7 +155,7 @@ class DashboardController extends Controller
         $delivery = app(DeliverySettings::class)->all();
         $add('notifications.manage', (int) (($delivery['email_driver'] ?? 'log') === 'log') + (int) (($delivery['mobile_driver'] ?? 'log') === 'log'), 'amber', 'OTP messages are not being delivered', '/admin/delivery', 'Email or mobile is set to "Log only"');
         $add('settings.manage', (int) (config('services.razorpay.mode') !== 'live'), 'amber', 'Payments are in simulator mode', '/admin/settings/payments', 'No real money moves until Razorpay is set up');
-        $add('admins.manage', Admin::where('active', true)->whereNull('mfa_confirmed_at')->count(), 'neutral', 'Staff without two-factor sign-in', '/admin/team');
+        $add('admins.manage', app(\App\Services\Accounts\StaffTwoFactor::class)->mode() === 'authenticator' ? Admin::where('active', true)->whereNull('mfa_confirmed_at')->count() : 0, 'neutral', 'Staff without two-factor sign-in', '/admin/team');
 
         return $items;
     }

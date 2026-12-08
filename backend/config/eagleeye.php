@@ -72,6 +72,7 @@ return [
     ],
 
     'admin' => [
-        'mfa_required' => (bool) env('ADMIN_MFA_REQUIRED', true),
+        // Staff two-factor until a super admin picks one in Settings → Team: off | email | whatsapp | authenticator
+        'two_factor_default' => env('ADMIN_2FA_DEFAULT', 'off'),
     ],
 ];

@@ -18,6 +18,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('mfa/setup', [Admin\AuthController::class, 'confirmSetup'])->middleware('throttle:admin-login');
         Route::get('mfa', [Admin\AuthController::class, 'showChallenge'])->name('mfa.challenge');
         Route::post('mfa', [Admin\AuthController::class, 'challenge'])->middleware('throttle:admin-login');
+        Route::post('mfa/send', [Admin\AuthController::class, 'sendCode'])->middleware('throttle:admin-login');
     });
 
     Route::middleware(['auth:admin', 'admin.mfa'])->group(function () {
@@ -104,6 +105,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::put('{admin}', [Admin\TeamController::class, 'update'])->name('update');
             Route::post('{admin}/password', [Admin\TeamController::class, 'resetPassword'])->name('password');
             Route::post('{admin}/mfa-reset', [Admin\TeamController::class, 'resetMfa'])->name('mfa');
+            Route::put('{admin}/mobile', [Admin\TeamController::class, 'updateMobile'])->name('mobile');
+            Route::post('two-factor/test', [Admin\TeamController::class, 'testTwoFactor'])->middleware('throttle:10,1')->name('two-factor.test');
+            Route::post('two-factor', [Admin\TeamController::class, 'saveTwoFactor'])->name('two-factor');
         });
         Route::middleware('admin.can:settings.manage')->prefix('settings')->name('settings.')->group(function () {
             Route::get('general', [Admin\GeneralSettingsController::class, 'index'])->name('general');

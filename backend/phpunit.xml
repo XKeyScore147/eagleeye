@@ -34,7 +34,7 @@
         <env name="RAZORPAY_KEY_ID" value="rzp_test_unit"/>
         <env name="RAZORPAY_KEY_SECRET" value="unit-key-secret"/>
         <env name="RAZORPAY_WEBHOOK_SECRET" value="unit-webhook-secret"/>
-        <env name="ADMIN_MFA_REQUIRED" value="true"/>
+        <env name="ADMIN_2FA_DEFAULT" value="authenticator"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
