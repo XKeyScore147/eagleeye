@@ -257,7 +257,7 @@ sudo /www/wwwroot/eagleeye.wtf/deploy/health.sh --public
 2. In **Admin → Notifications**, configure SMTP email and SMS/WhatsApp. Until then, customers
    receive no OTP codes. The dashboard warns about this.
 3. In **Admin → API Builder**, add provider credentials and publish the checks.
-   `VERIFICATION_ENVIRONMENT=live` is already set.
+   `VERIFICATION_ENVIRONMENT=production` must be set in `shared/.env` so checks use each provider's live credential.
 4. In **Admin → Settings → Payments**, enter the live Razorpay keys and webhook secret, then switch
    the mode to **live**. In the Razorpay dashboard → Webhooks, add
    `https://app.eagleeye.wtf/api/v1/webhooks/razorpay` with the events `payment.captured`,

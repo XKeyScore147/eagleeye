@@ -114,6 +114,7 @@ Artisan::command('eagleeye:health {--json : Machine-readable output}', function 
                 'OTP_FIXED_CODE is set' => (bool) config('eagleeye.otp.fixed_code_for_local'),
                 'APP_URL is not https' => ! str_starts_with((string) config('app.url'), 'https://'),
                 'SESSION_SECURE_COOKIE is off' => ! config('session.secure'),
+                'VERIFICATION_ENVIRONMENT must be test or production' => ! in_array(config('eagleeye.verification.environment'), ['test', 'production'], true),
             ]));
 
             return $problems ? throw new RuntimeException(implode('; ', $problems)) : 'ok';

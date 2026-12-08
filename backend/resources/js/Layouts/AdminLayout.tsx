@@ -123,8 +123,8 @@ function EnvNotice({ env }: { env: string }) {
             </summary>
             <p className="mt-1">
                 {mock
-                    ? <>No provider is called. Set <code className="font-mono">VERIFICATION_ENVIRONMENT=test</code> (or <code className="font-mono">production</code>) in <code className="font-mono">backend/.env</code> to call real providers.</>
-                    : <>Switch <code className="font-mono">VERIFICATION_ENVIRONMENT</code> to <code className="font-mono">production</code> in <code className="font-mono">backend/.env</code> when you go live.</>}
+                    ? <>No provider is called. Set <code className="font-mono">VERIFICATION_ENVIRONMENT=test</code> (or <code className="font-mono">production</code>) in the server's <code className="font-mono">.env</code> file to call real providers.</>
+                    : <>Switch <code className="font-mono">VERIFICATION_ENVIRONMENT</code> to <code className="font-mono">production</code> in the server's <code className="font-mono">.env</code> file when you go live.</>}
             </p>
         </details>
     );
