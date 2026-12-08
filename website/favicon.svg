@@ -1,0 +1,7 @@
+<!-- Placeholder eagle mark. Replace with the official EagleEye square cyan eagle app icon. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="EagleEye">
+  <rect width="64" height="64" rx="10" fill="#050A14"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="none" stroke="#00E7F0" stroke-opacity=".35" stroke-width="1.5"/>
+  <path d="M10 22 L30 18 L40 12 L46 18 L54 18 L48 24 L42 24 L38 32 L46 34 L34 40 L30 52 L26 40 L14 36 L24 32 L20 28 Z" fill="#00E7F0"/>
+  <path d="M41 16.5 l2.2 1.6 -2.2 1.6 z" fill="#050A14"/>
+</svg>

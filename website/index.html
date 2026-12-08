@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EagleEye OSINT · Identity, business and vehicle lookups for verified investigators</title>
+<meta name="description" content="EagleEye is an OSINT checking platform for journalists, law enforcement and investigators in India. Run PAN, DIN and vehicle RC lookups in seconds with a prepaid wallet, and pay only for answered checks.">
+<meta name="theme-color" content="#050a14">
+<link rel="canonical" href="https://eagleeye.wtf/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EagleEye OSINT">
+<meta property="og:title" content="EagleEye OSINT · Lookups for verified investigators">
+<meta property="og:description" content="PAN, DIN and vehicle RC lookups in seconds. Verified accounts only. Pay only for answered checks.">
+<meta property="og:url" content="https://eagleeye.wtf/">
+<meta name="twitter:card" content="summary">
+<link rel="preload" href="/assets/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-id" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><rect x="3" y="5" width="18" height="14"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h4M14.5 13.5h3"/></symbol>
+  <symbol id="i-biz" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M4 20V8l6-3v15M10 20V10h10v10M3 20h18M13 13h1.5M16.5 13H18M13 16.5h1.5M16.5 16.5H18M6.5 10.5h1M6.5 14h1"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M4 16v-3.5L6 7h12l2 5.5V16M3 16h18v3h-3v-1.5H6V19H3z"/><path d="M6.5 13h2M15.5 13h2M7.5 9.5h9"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M12 3l7 3v5.5c0 4.3-3 7.8-7 9.5-4-1.7-7-5.2-7-9.5V6z"/><path d="M9 12l2 2 4-4.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><rect x="4.5" y="10.5" width="15" height="10"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7.5h4M9 11.5h6M9 14.5h6M9 17.5h3.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><rect x="4" y="4" width="16" height="6.5"/><rect x="4" y="13.5" width="16" height="6.5"/><path d="M7.5 7.25h1.5M7.5 16.75h1.5M13 7.25h4M13 16.75h4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17v.5"/></symbol>
+</svg>
+
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="EagleEye OSINT home">
+      <img src="/assets/eagleeye-icon.svg" alt="" width="32" height="32">
+      EagleEye <small>OSINT</small>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#checks">Checks</a>
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#trust">Trust</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="nav-signin" href="https://app.eagleeye.wtf/login">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="https://app.eagleeye.wtf/register">Get started</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow">OSINT checks · India</span>
+      <h1>Know who you're<br>dealing with. <em style="white-space:nowrap">In seconds.</em></h1>
+      <p class="lede">EagleEye gives verified journalists, investigators and law enforcement fast lookups on Indian identity, company and vehicle records, with a clear audit trail and no subscriptions.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://app.eagleeye.wtf/register">Create an account</a>
+        <a class="btn btn-ghost" href="#checks">See the checks</a>
+      </div>
+      <div class="hero-meta">
+        <span>Results in seconds</span>
+        <span>Pay only for answered checks</span>
+        <span>Verified accounts only</span>
+      </div>
+    </div>
+
+    <figure class="console" aria-label="Example of a PAN lookup result in EagleEye (sample data)">
+      <div class="console-bar">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <b>PAN Lookup</b>
+        <span>EE-7Q4K-2291</span>
+      </div>
+      <div class="console-body">
+        <div class="query"><span class="tag">PAN</span> AB••••••4F <span class="caret"></span></div>
+        <div class="status">
+          <span class="badge">Verified</span>
+          <small>answered in 1.8 s</small>
+        </div>
+        <dl class="fields">
+          <dt>Name on PAN</dt><dd>ASHA VERMA</dd>
+          <dt>PAN status</dt><dd class="ok">Valid</dd>
+          <dt>Holder type</dt><dd>Individual</dd>
+          <dt>Aadhaar linked</dt><dd class="ok">Yes</dd>
+          <dt>Last updated</dt><dd>12 Mar 2026</dd>
+        </dl>
+        <div class="console-foot"><span>Sample data</span><span>Charged <b>₹10.00</b> from wallet</span></div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<div class="audience">
+  <div class="wrap">
+    <p>Built for</p>
+    <ul>
+      <li>Journalists</li>
+      <li>Law enforcement</li>
+      <li>Private investigators</li>
+      <li>Due-diligence teams</li>
+    </ul>
+  </div>
+</div>
+
+<section class="block" id="checks">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Checks</span>
+      <h2>Answers from official records, not guesswork.</h2>
+      <p>Each check asks the source directly and shows you exactly what came back, field by field. Pick a check, enter one identifier, and you get the result.</p>
+    </div>
+
+    <div class="checks">
+      <article class="check">
+        <div class="check-top"><span class="icon"><svg><use href="#i-id"/></svg></span><span class="cat">Identity</span></div>
+        <h3>PAN Lookup</h3>
+        <p>Confirm a PAN is valid and see the name registered with the Income Tax Department.</p>
+        <ul>
+          <li>Name on PAN and holder type</li>
+          <li>PAN status and Aadhaar linking</li>
+          <li>Date of last update</li>
+        </ul>
+      </article>
+      <article class="check">
+        <div class="check-top"><span class="icon"><svg><use href="#i-biz"/></svg></span><span class="cat">Business</span></div>
+        <h3>DIN Lookup</h3>
+        <p>Check a Director Identification Number and list the companies the director is linked to.</p>
+        <ul>
+          <li>Director name and DIN status</li>
+          <li>Linked companies with CIN</li>
+          <li>Designations and appointment dates</li>
+        </ul>
+      </article>
+      <article class="check">
+        <div class="check-top"><span class="icon"><svg><use href="#i-car"/></svg></span><span class="cat">Vehicle</span></div>
+        <h3>RC Lookup</h3>
+        <p>Look up a vehicle registration certificate: status, class, model and validity dates.</p>
+        <ul>
+          <li>Registration status, class and RTO</li>
+          <li>Maker, model and fuel type</li>
+          <li>Insurance and fitness validity</li>
+        </ul>
+      </article>
+    </div>
+    <p class="more">More checks are added regularly. Signed-in users see the full, current list in the app.</p>
+  </div>
+</section>
+
+<section class="block" id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">How it works</span>
+      <h2>From sign-up to first result in three steps.</h2>
+      <p>Every account is reviewed by a person before it can run checks. That keeps EagleEye in the hands of people with a legitimate reason to use it.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <h3>Create and verify your account</h3>
+        <p>Sign up with your email and mobile number, then upload a photo of your ID: Aadhaar, PAN, driving licence, press ID or police ID. Our team reviews and approves it.</p>
+      </div>
+      <div class="step">
+        <h3>Add credit to your wallet</h3>
+        <p>Top up from ₹100 by UPI, card or net banking, processed securely by Razorpay. Credit is added to your balance as soon as the payment clears.</p>
+      </div>
+      <div class="step">
+        <h3>Run a check</h3>
+        <p>Choose a check, enter the identifier, and see the result in seconds. If the source can't answer, the amount goes straight back to your wallet.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="pricing">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Pricing</span>
+      <h2>Pay per check. No plans, no lock-in.</h2>
+      <p>Load your wallet once and spend it on any check. You're charged only when the source returns an answer, including a confirmed "no match".</p>
+    </div>
+    <div class="pricing">
+      <div class="price-table">
+        <div class="price-row">
+          <div><h3>PAN Lookup</h3><p>Identity</p></div>
+          <div class="price">₹10<small>per check</small></div>
+        </div>
+        <div class="price-row">
+          <div><h3>RC Lookup</h3><p>Vehicle</p></div>
+          <div class="price">₹12<small>per check</small></div>
+        </div>
+        <div class="price-row">
+          <div><h3>DIN Lookup</h3><p>Business</p></div>
+          <div class="price">₹15<small>per check</small></div>
+        </div>
+      </div>
+
+      <div class="wallet">
+        <span class="eyebrow">Prepaid wallet</span>
+        <h3>One balance for every check</h3>
+        <p>See the price before every check, and each charge in your wallet history with a receipt for every top-up.</p>
+        <ul>
+          <li><svg><use href="#i-check"/></svg>Top up from ₹100 up to ₹1,00,000</li>
+          <li><svg><use href="#i-check"/></svg>Errors and timeouts refunded automatically</li>
+          <li><svg><use href="#i-check"/></svg>UPI, cards and net banking via Razorpay</li>
+          <li><svg><use href="#i-check"/></svg>Volume pricing for teams and agencies</li>
+        </ul>
+        <a class="btn btn-primary" href="https://app.eagleeye.wtf/register">Get started</a>
+      </div>
+    </div>
+    <p class="fine">Prices in Indian rupees. Taxes as applicable. Your current price for each check is always shown in the app before you run it.</p>
+  </div>
+</section>
+
+<section class="block" id="trust">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Trust &amp; compliance</span>
+      <h2>Powerful lookups, handled responsibly.</h2>
+      <p>OSINT tools carry real responsibility. EagleEye is built so that only accountable people can use it, and so that data isn't kept longer than it needs to be.</p>
+    </div>
+    <div class="trust">
+      <div class="trust-item">
+        <span class="icon"><svg><use href="#i-shield"/></svg></span>
+        <h3>Verified accounts only</h3>
+        <p>Every account is checked against a government, press or police ID and approved by a person before it can run a single check.</p>
+      </div>
+      <div class="trust-item">
+        <span class="icon"><svg><use href="#i-eye"/></svg></span>
+        <h3>Results shown once</h3>
+        <p>Each result is delivered to the person who ran the check, one time. It can't be reopened or browsed later from the account.</p>
+      </div>
+      <div class="trust-item">
+        <span class="icon"><svg><use href="#i-clock"/></svg></span>
+        <h3>Automatic data retention</h3>
+        <p>Check results are deleted after 90 days. ID documents are removed 12 months after review. Deletion runs automatically every night.</p>
+      </div>
+      <div class="trust-item">
+        <span class="icon"><svg><use href="#i-lock"/></svg></span>
+        <h3>Encrypted and private</h3>
+        <p>Sensitive fields and sessions are encrypted, all traffic is HTTPS-only, and ID documents are never stored on public storage.</p>
+      </div>
+      <div class="trust-item">
+        <span class="icon"><svg><use href="#i-log"/></svg></span>
+        <h3>Full audit trail</h3>
+        <p>Account approvals, staff actions, payments and refunds are logged. Staff sign in with two-factor authentication.</p>
+      </div>
+      <div class="trust-item">
+        <span class="icon"><svg><use href="#i-server"/></svg></span>
+        <h3>Hosted in India</h3>
+        <p>EagleEye runs on our own servers in India behind Cloudflare. No database or admin system is exposed to the internet.</p>
+      </div>
+    </div>
+    <div class="notice">
+      <svg><use href="#i-warn"/></svg>
+      <p><strong>Lawful use only.</strong> EagleEye may be used only for lawful purposes such as journalism, investigations, law enforcement and due diligence. Stalking, harassment or any other misuse leads to immediate account suspension. See our <a href="https://app.eagleeye.wtf/legal/terms" style="color:var(--cyan)">Terms</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2>Run your first check today.</h2>
+    <p>Create an account, get verified, and top up from ₹100.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="https://app.eagleeye.wtf/register">Create an account</a>
+      <a class="btn btn-ghost" href="https://app.eagleeye.wtf/login">Sign in</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/eagleeye-icon.svg" alt="" width="28" height="28">EagleEye</a>
+    <nav aria-label="Footer">
+      <a href="#checks">Checks</a>
+      <a href="#pricing">Pricing</a>
+      <a href="https://app.eagleeye.wtf/legal/terms">Terms</a>
+      <a href="https://app.eagleeye.wtf/legal/privacy">Privacy</a>
+      <a href="https://app.eagleeye.wtf/login">Sign in</a>
+    </nav>
+    <span>© 2026 EagleEye</span>
+  </div>
+</footer>
+</body>
+</html>

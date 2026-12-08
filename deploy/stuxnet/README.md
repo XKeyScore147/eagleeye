@@ -267,6 +267,31 @@ sudo /www/wwwroot/eagleeye.wtf/deploy/health.sh --public
 
 ---
 
+## Marketing website (eagleeye.wtf)
+
+The public website lives in `website/` in the repository (static HTML and CSS, no PHP or database).
+It is served by Nginx from `/www/wwwroot/eagleeye.wtf/site` and links to `app.eagleeye.wtf` for
+sign-in and sign-up. `www.eagleeye.wtf` redirects to `eagleeye.wtf`.
+
+Publish or update it (the first run asks before writing the Nginx file):
+
+```bash
+sudo /www/wwwroot/eagleeye.wtf/deploy/site.sh
+```
+
+In Cloudflare: **Zero Trust → Networks → Tunnels → stuxnet → Public Hostname**, add two hostnames:
+
+- Subdomain empty, domain `eagleeye.wtf`, service `HTTP` `127.0.0.1:80`, HTTP Host Header `eagleeye.wtf`.
+- Subdomain `www`, domain `eagleeye.wtf`, service `HTTP` `127.0.0.1:80`, HTTP Host Header `www.eagleeye.wtf`.
+
+If Cloudflare says a DNS record already exists, delete the old `eagleeye.wtf` or `www` record
+in **DNS → Records** first (check what it pointed to before removing it).
+
+Prices on the website are written in `website/index.html` (section `id="pricing"`). Update them
+there when you change check prices in the admin panel.
+
+---
+
 ## 4. Day-to-day operations
 
 | Task | Command |
