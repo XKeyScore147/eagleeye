@@ -94,10 +94,12 @@ log "Repository OK ($(as_app git -C "$REPO_DIR" remote get-url origin))"
 rsync -a --delete "$REPO_DIR/deploy/stuxnet/" "$APP_ROOT/deploy/"
 chown -R root:root "$APP_ROOT/deploy"; chmod 0755 "$APP_ROOT/deploy"/*.sh
 
-if ! command -v composer >/dev/null 2>&1 && [ -z "$COMPOSER_BIN" ] && [ ! -f "$APP_ROOT/bin/composer.phar" ]; then
+# Always use our own current Composer: distro packages (e.g. /usr/bin/composer 2.0) are too old for Laravel 13.
+if [ -z "$COMPOSER_BIN" ] && [ ! -f "$APP_ROOT/bin/composer.phar" ]; then
     log "Installing Composer for the app user (signature-checked)"
     EXPECTED="$(curl -fsSL https://composer.github.io/installer.sig)"
-    as_app "$PHP_BIN" -d disable_functions= -r "copy('https://getcomposer.org/installer', '$APP_ROOT/bin/composer-setup.php');"
+    curl -fsSL https://getcomposer.org/installer -o "$APP_ROOT/bin/composer-setup.php" || die "Could not download Composer from getcomposer.org."
+    chown "$APP_USER:$APP_USER" "$APP_ROOT/bin/composer-setup.php"
     ACTUAL="$(sha384sum "$APP_ROOT/bin/composer-setup.php" | cut -d' ' -f1)"
     [ "$EXPECTED" = "$ACTUAL" ] || { rm -f "$APP_ROOT/bin/composer-setup.php"; die "Composer installer signature mismatch."; }
     as_app "$PHP_BIN" -d disable_functions= "$APP_ROOT/bin/composer-setup.php" --quiet --install-dir="$APP_ROOT/bin" --filename=composer.phar

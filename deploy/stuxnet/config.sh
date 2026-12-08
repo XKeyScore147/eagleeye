@@ -36,7 +36,7 @@ PHP_VERSION="83"
 PHP_BIN="/www/server/php/$PHP_VERSION/bin/php"
 PHP_FPM_BIN="/www/server/php/$PHP_VERSION/sbin/php-fpm"
 FPM_SOCKET="/run/eagleeye/php-fpm.sock"
-COMPOSER_BIN=""                              # empty: use `composer` on PATH, else $APP_ROOT/bin/composer.phar
+COMPOSER_BIN=""                              # empty: use $APP_ROOT/bin/composer.phar (installed by install.sh)
 NPM_BIN="npm"
 
 # MySQL (existing aaPanel instance, localhost only)

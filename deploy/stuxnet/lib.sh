@@ -34,8 +34,8 @@ artisan() { local dir="${ARTISAN_DIR:-$CURRENT_LINK}"; (cd "$dir" && php_cli art
 
 composer_cmd() {
     if [ -n "$COMPOSER_BIN" ]; then php_cli "$COMPOSER_BIN" "$@";
-    elif command -v composer >/dev/null 2>&1; then php_cli "$(command -v composer)" "$@";
-    else php_cli "$APP_ROOT/bin/composer.phar" "$@"; fi
+    elif [ -f "$APP_ROOT/bin/composer.phar" ]; then php_cli "$APP_ROOT/bin/composer.phar" "$@";
+    else die "Composer not found at $APP_ROOT/bin/composer.phar. Run install.sh again to install it."; fi
 }
 
 env_get() { { grep -E "^$1=" "$ENV_FILE" 2>/dev/null || true; } | tail -1 | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/'; }
