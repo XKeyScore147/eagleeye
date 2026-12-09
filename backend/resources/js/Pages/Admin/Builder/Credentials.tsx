@@ -59,7 +59,7 @@ export default function Credentials({ credentials }: { credentials: Cred[] }) {
                         <p className="text-sm font-medium">Approved hosts</p>
                         {form.data.allowed_hosts.map((h, i) => (
                             <div key={i}>
-                                <div className="flex gap-2"><Input className="font-mono text-xs" placeholder="api.provider.com" value={h} onChange={(e) => form.setData('allowed_hosts', form.data.allowed_hosts.map((x, j) => (j === i ? e.target.value : x)))} aria-label="Host" />
+                                <div className="flex gap-2"><Input className="min-w-0 flex-1 font-mono text-xs" placeholder="api.provider.com" value={h} onChange={(e) => form.setData('allowed_hosts', form.data.allowed_hosts.map((x, j) => (j === i ? e.target.value : x)))} aria-label="Host" />
                                     <Button variant="ghost" size="sm" aria-label="Remove host" onClick={() => form.setData('allowed_hosts', form.data.allowed_hosts.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button></div>
                                 {errs[`allowed_hosts.${i}`] && <p className="mt-1 text-xs text-ee-rose">{errs[`allowed_hosts.${i}`]}</p>}
                             </div>
@@ -71,9 +71,9 @@ export default function Credentials({ credentials }: { credentials: Cred[] }) {
                         <p className="text-sm font-medium">Secrets</p>
                         <p className="text-xs text-ee-muted">Reference as <Mono>{'{{credential.key}}'}</Mono>. Leave a value blank to keep the stored secret.</p>
                         {form.data.secrets.map((s, i) => (
-                            <div key={i} className="flex gap-2">
-                                <Input className="w-1/3 font-mono text-xs" placeholder="api_key" value={s.key} disabled={existing.includes(s.key) && s.value === '' && !!s.key} onChange={(e) => form.setData('secrets', form.data.secrets.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))} aria-label="Secret key" />
-                                <Input className="flex-1 font-mono text-xs" type="password" autoComplete="new-password" placeholder={existing.includes(s.key) ? '•••••••• stored' : 'value'} value={s.value} onChange={(e) => form.setData('secrets', form.data.secrets.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} aria-label="Secret value" />
+                            <div key={i} className="flex items-start gap-2">
+                                <div className="w-2/5 min-w-0 shrink-0"><Input className="font-mono text-xs" placeholder="api_key" value={s.key} disabled={existing.includes(s.key) && s.value === '' && !!s.key} onChange={(e) => form.setData('secrets', form.data.secrets.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))} aria-label="Secret key" /></div>
+                                <div className="min-w-0 flex-1"><Input className="font-mono text-xs" type="password" autoComplete="new-password" placeholder={existing.includes(s.key) ? '•••••••• stored' : 'value'} value={s.value} onChange={(e) => form.setData('secrets', form.data.secrets.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} aria-label="Secret value" /></div>
                                 <Button variant="ghost" size="sm" aria-label="Remove secret" onClick={() => form.setData((d) => ({ ...d, secrets: d.secrets.filter((_, j) => j !== i), remove_keys: existing.includes(s.key) ? [...d.remove_keys, s.key] : d.remove_keys }))}><Trash2 className="size-4" /></Button>
                             </div>
                         ))}
