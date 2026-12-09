@@ -41,4 +41,6 @@ Route::post('web/recharges', [RechargeController::class, 'store']);
 Route::get('web/recharges/{id}', [RechargeController::class, 'show'])->whereNumber('id');
 Route::post('web/recharges/{id}/confirm', [RechargeController::class, 'confirm'])->whereNumber('id');
 Route::post('web/recharges/{id}/simulate', [RechargeController::class, 'simulate'])->whereNumber('id');
+Route::get('web/recharges/{id}/status', [RechargeController::class, 'status'])->whereNumber('id')->middleware('throttle:60,1');
+Route::post('web/recharges/roxmint-simulate', [RechargeController::class, 'simulateRoxmint']);
 Route::get('web/recharges/{id}/receipt', [RechargeController::class, 'receipt'])->whereNumber('id');

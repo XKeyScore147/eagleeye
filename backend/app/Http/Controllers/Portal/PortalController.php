@@ -163,11 +163,12 @@ class PortalController extends Controller
                 'max' => Money::toArray(config('eagleeye.recharge.max_paise')),
                 'presets' => array_map(fn ($p) => Money::toArray($p), config('eagleeye.recharge.presets_paise')),
                 'mode' => config('services.razorpay.mode'),
+                'provider' => \App\Services\Payments\RechargeService::activeProvider(),
             ],
             'transactions' => WalletLedgerEntry::where('user_id', $user->id)->latest('id')->paginate(20)->through(fn ($e) => LedgerPresenter::forCustomer($e)),
             'recharges' => RechargeOrder::where('user_id', $user->id)->latest('id')->limit(10)->get()->map(fn ($o) => [
                 'id' => $o->id, 'receipt' => strtoupper($o->receipt), 'amount' => Money::toArray((int) $o->amount_paise), 'status' => $o->status,
-                'created_at' => $o->created_at->toIso8601String(), 'paid_at' => $o->paid_at?->toIso8601String(),
+                'provider' => $o->provider, 'created_at' => $o->created_at->toIso8601String(), 'paid_at' => $o->paid_at?->toIso8601String(),
             ]),
         ]);
     }
@@ -196,8 +197,39 @@ class PortalController extends Controller
 
         return Inertia::render('Portal/Receipt', ['receipt' => [
             'number' => strtoupper($order->receipt), 'name' => $request->user()->name, 'email' => $request->user()->email,
-            'amount' => Money::format((int) $order->amount_paise), 'payment_reference' => $order->razorpay_payment_id,
-            'order_reference' => $order->razorpay_order_id, 'paid_at' => $order->paid_at?->toIso8601String(),
+            'amount' => Money::format((int) $order->amount_paise), 'payment_reference' => $order->paymentReference(),
+            'order_reference' => $order->orderReference(), 'method' => $order->providerLabel(), 'paid_at' => $order->paid_at?->toIso8601String(),
         ]]);
+    }
+
+    /**
+     * Roxmint sends the customer back here. Query values are only hints for which of the customer's own
+     * recharges to show; the page then asks our backend for the real status.
+     */
+    public function rechargeReturn(Request $request)
+    {
+        $mine = RechargeOrder::where('user_id', $request->user()->id)->where('provider', 'roxmint');
+        $hint = collect(['attempt_id', 'attemptId', 'attempt', 'merchant_reference', 'merchantReference'])
+            ->map(fn ($k) => $request->query($k))->first(fn ($v) => is_string($v) && $v !== '' && strlen($v) <= 80);
+        $order = (ctype_digit((string) $request->query('recharge', '')) ? (clone $mine)->find((int) $request->query('recharge')) : null)
+            ?? ($hint ? (clone $mine)->where(fn ($q) => $q->where('provider_attempt_id', $hint)->orWhere('merchant_reference', $hint))->first() : null)
+            ?? (($id = $request->session()->get('roxmint_recharge_id')) ? (clone $mine)->find($id) : null)
+            ?? (clone $mine)->latest('id')->first();
+
+        return Inertia::render('Portal/RechargeReturn', [
+            'recharge' => $order ? ['id' => $order->id, 'receipt' => strtoupper($order->receipt), 'amount' => Money::toArray((int) $order->amount_paise), 'state' => $order->state()] : null,
+        ]);
+    }
+
+    /** Local simulator for Roxmint's hosted checkout (never in production or live mode). */
+    public function rechargeSimulator(Request $request)
+    {
+        abort_if(app()->isProduction() || config('services.roxmint.mode') === 'live', 404);
+        $attempt = (string) $request->query('attempt', '');
+        $order = RechargeOrder::where('user_id', $request->user()->id)->where('provider_attempt_id', $attempt)->firstOrFail();
+
+        return Inertia::render('Portal/RoxmintSimulator', [
+            'attempt' => $attempt, 'amount' => Money::toArray((int) $order->amount_paise), 'reference' => $order->merchant_reference,
+        ]);
     }
 }

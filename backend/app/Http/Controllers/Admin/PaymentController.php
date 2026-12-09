@@ -33,17 +33,17 @@ class PaymentController extends Controller
         if ($tab === 'orders') {
             $props['orders'] = RechargeOrder::with(['user:id,name,email', 'refunds'])
                 ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
-                ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($w) => $w->where('razorpay_order_id', $s)->orWhere('razorpay_payment_id', $s)->orWhere('receipt', strtolower($s))->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%$s%"))))
+                ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($w) => $w->where('razorpay_order_id', $s)->orWhere('razorpay_payment_id', $s)->orWhere('merchant_reference', $s)->orWhere('provider_attempt_id', $s)->orWhere('provider_payment_id', $s)->orWhere('receipt', strtolower($s))->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%$s%"))))
                 ->latest('id')->paginate(25)->withQueryString()->through(fn ($o) => [
                     'id' => $o->id, 'receipt' => strtoupper($o->receipt), 'user' => ['id' => $o->user_id, 'name' => $o->user?->name, 'email' => $o->user?->email],
-                    'amount' => Money::format((int) $o->amount_paise), 'amount_paise' => (int) $o->amount_paise, 'status' => $o->status, 'order_id' => $o->razorpay_order_id,
-                    'payment_id' => $o->razorpay_payment_id, 'failure_reason' => $o->failure_reason, 'created_at' => $o->created_at->toIso8601String(), 'paid_at' => $o->paid_at?->toIso8601String(),
+                    'amount' => Money::format((int) $o->amount_paise), 'amount_paise' => (int) $o->amount_paise, 'status' => $o->status, 'order_id' => $o->orderReference(),
+                    'payment_id' => $o->paymentReference(), 'provider' => $o->provider, 'refundable' => $o->provider === 'razorpay', 'failure_reason' => $o->failure_reason, 'created_at' => $o->created_at->toIso8601String(), 'paid_at' => $o->paid_at?->toIso8601String(),
                     'refunded_paise' => (int) $o->refunds->where('kind', 'refund')->sum('amount_paise'),
                     'refunds' => $o->refunds->map(fn ($r) => ['kind' => $r->kind, 'external_id' => $r->external_id, 'amount' => Money::format((int) $r->amount_paise), 'status' => $r->status, 'shortfall' => $r->shortfall_paise ? Money::format((int) $r->shortfall_paise) : null]),
                 ]);
         } elseif ($tab === 'events') {
             $props['events'] = PaymentEvent::latest('id')->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))->paginate(30)->withQueryString()->through(fn ($e) => [
-                'id' => $e->id, 'source' => $e->source, 'event_id' => $e->event_id, 'type' => $e->event_type, 'order_id' => $e->razorpay_order_id,
+                'id' => $e->id, 'source' => $e->source, 'event_id' => $e->event_id, 'type' => $e->event_type, 'provider' => $e->provider, 'order_id' => $e->razorpay_order_id ?? $e->merchant_reference,
                 'payment_id' => $e->razorpay_payment_id, 'status' => $e->status, 'result' => $e->result, 'summary' => $e->payload_summary, 'at' => $e->created_at->toIso8601String(),
             ]);
         } elseif ($tab === 'reviews') {

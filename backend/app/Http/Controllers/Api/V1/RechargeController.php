@@ -7,6 +7,10 @@ use App\Models\RechargeOrder;
 use App\Services\Payments\FakeRazorpayGateway;
 use App\Services\Payments\RazorpayGateway;
 use App\Services\Payments\RechargeService;
+use App\Services\Payments\Roxmint\FakeRoxmintGateway;
+use App\Services\Payments\Roxmint\RoxmintGateway;
+use App\Services\Payments\Roxmint\RoxmintRecharges;
+use Illuminate\Support\Facades\Cache;
 use App\Support\ApiError;
 use App\Support\Money;
 use Illuminate\Http\Request;
@@ -28,8 +32,43 @@ class RechargeController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate(['amount_paise' => ['required', 'integer']]);
+        $payload = $this->recharges->create($request->user(), (int) $data['amount_paise']);
+        if (($payload['provider'] ?? null) === 'roxmint' && $request->hasSession()) {
+            // Which recharge the return page shows when the customer comes back from Roxmint.
+            $request->session()->put('roxmint_recharge_id', $payload['recharge_id']);
+        }
 
-        return response()->json(['data' => $this->recharges->create($request->user(), (int) $data['amount_paise'])], 201);
+        return response()->json(['data' => $payload], 201);
+    }
+
+    /**
+     * The return page and the app poll this. For Roxmint it reads the authenticated status from Roxmint
+     * (at most every few seconds per recharge) and credits through the shared function when it says SUCCESS.
+     */
+    public function status(Request $request, int $id, RoxmintRecharges $roxmint)
+    {
+        $order = $this->own($request, $id);
+        if ($order->provider === 'roxmint' && $order->status !== 'paid' && Cache::add('roxmint-sync:'.$order->id, 1, 4)) {
+            $roxmint->syncStatus($order, 'status');
+            $order->refresh();
+        }
+
+        return response()->json(['data' => $this->present($order) + [
+            'checkout_url' => $order->provider === 'roxmint' ? $roxmint->openCheckoutUrl($order) : null,
+        ]]);
+    }
+
+    /** Local simulator only: stands in for Roxmint's hosted checkout page. */
+    public function simulateRoxmint(Request $request, RoxmintGateway $gateway)
+    {
+        if (! $gateway instanceof FakeRoxmintGateway || app()->isProduction()) {
+            throw new ApiError('not_found', 'Not found.', 404);
+        }
+        $data = $request->validate(['attempt' => ['required', 'string', 'max:80'], 'outcome' => ['required', 'in:SUCCESS,FAILED,EXPIRED']]);
+        RechargeOrder::where('user_id', $request->user()->id)->where('provider_attempt_id', $data['attempt'])->firstOrFail();
+        $gateway->settle($data['attempt'], $data['outcome']);
+
+        return response()->json(['return_url' => RoxmintRecharges::returnUrl()]);
     }
 
     public function show(Request $request, int $id)
@@ -72,8 +111,9 @@ class RechargeController extends Controller
             'receipt_number' => strtoupper($order->receipt),
             'issued_to' => ['name' => $request->user()->name, 'email' => $request->user()->email],
             'amount' => Money::toArray((int) $order->amount_paise),
-            'payment_reference' => $order->razorpay_payment_id,
-            'order_reference' => $order->razorpay_order_id,
+            'payment_reference' => $order->paymentReference(),
+            'order_reference' => $order->orderReference(),
+            'method' => $order->providerLabel(),
             'paid_at' => $order->paid_at?->toIso8601String(),
             'description' => 'EagleEye prepaid wallet credit',
             'refunds' => $order->refunds->map(fn ($r) => ['kind' => $r->kind, 'amount' => Money::toArray((int) $r->amount_paise), 'status' => $r->status, 'reference' => $r->external_id]),
@@ -91,10 +131,12 @@ class RechargeController extends Controller
             'id' => $o->id,
             'receipt' => strtoupper($o->receipt),
             'amount' => Money::toArray((int) $o->amount_paise),
+            'provider' => $o->provider,
             'status' => $o->status,
+            'state' => $o->state(),
             'status_label' => ['created' => 'Awaiting payment', 'paid' => 'Credited', 'failed' => 'Failed', 'expired' => 'Expired'][$o->status] ?? $o->status,
             'razorpay_order_id' => $o->razorpay_order_id,
-            'payment_reference' => $o->razorpay_payment_id,
+            'payment_reference' => $o->paymentReference(),
             'created_at' => $o->created_at?->toIso8601String(),
             'paid_at' => $o->paid_at?->toIso8601String(),
         ];

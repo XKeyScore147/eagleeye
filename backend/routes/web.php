@@ -140,6 +140,8 @@ Route::middleware(['auth:web', \App\Http\Middleware\EnsureSessionNotRevoked::cla
     Route::get('runs/{reference}', [PortalController::class, 'run'])->name('portal.run');
     Route::get('wallet', [PortalController::class, 'wallet'])->name('portal.wallet');
     Route::get('wallet/receipts/{id}', [PortalController::class, 'receipt'])->whereNumber('id')->name('portal.receipt');
+    Route::get('wallet/recharge/return', [PortalController::class, 'rechargeReturn'])->name('portal.recharge.return');
+    Route::get('wallet/recharge/simulate', [PortalController::class, 'rechargeSimulator'])->name('portal.recharge.simulate');
     Route::get('activity', [PortalController::class, 'activity'])->name('portal.activity');
     Route::get('account', [PortalController::class, 'account'])->name('portal.account');
     Route::get('onboarding', [PortalController::class, 'onboarding'])->name('portal.onboarding');

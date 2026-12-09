@@ -38,7 +38,7 @@ Visitor ──HTTPS──▶ Cloudflare ──tunnel "stuxnet"──▶ cloudfla
 | Redis | Cache, sessions (encrypted), queue, rate limits, locks. |
 | Background worker | `queue:work` on the `verifications` then `default` queues. Checks run here when `VERIFICATION_DISPATCH=queue`; the portal polls for the result. |
 | Scheduled jobs | Every minute: `eagleeye:recover-stale` and the health heartbeats. Every 5 minutes: `eagleeye:reconcile-payments`. 02:30 daily: `eagleeye:purge-retention`. |
-| Payments | Razorpay Orders + Checkout. Webhook at `POST /api/v1/webhooks/razorpay` (HMAC-SHA256 signature, replay-safe), plus reconciliation every 5 minutes. Keys go in the env file or Admin → Settings → Payments (stored encrypted). |
+| Payments | Razorpay Orders + Checkout. Webhook at `POST /api/v1/webhooks/razorpay` (HMAC-SHA256 signature, replay-safe), plus reconciliation every 5 minutes. Optional Roxmint hosted UPI (`POST /api/webhooks/roxmint/collections`, timestamped HMAC-SHA256); a super admin picks the active gateway. Keys go in the env file or Admin → Settings → Payments (stored encrypted). |
 | Other integrations | Check providers via Admin → API Builder (credentials encrypted, host allow-list, SSRF guard). Email via SMTP and SMS/WhatsApp via HTTP, configured in Admin → Notifications (secrets encrypted). |
 | Authentication | Customers use session login (web guard) with OTP verification for email and mobile. Staff use a separate `admin` guard with mandatory TOTP two-factor and role permissions. No third-party auth service. |
 | Persistent files | ID document uploads (private disk). Laravel `storage/` (logs, compiled views, maintenance flag). CSV exports stream directly and are not stored. |
@@ -238,7 +238,7 @@ sudo cloudflared tunnel list; ls /etc/cloudflared/ 2>/dev/null; systemctl cat cl
 | --- | --- | --- |
 | SSL/TLS → Edge Certificates → Always Use HTTPS | On | The app sets secure cookies and HSTS |
 | Minimum TLS version | 1.2 | |
-| Security → WAF → Custom rule | *Skip* all remaining custom rules, rate limiting and managed rules for `URI Path equals /api/v1/webhooks/razorpay`, method POST | Razorpay's servers must reach the webhook; the app verifies its signature |
+| Security → WAF → Custom rule | *Skip* all remaining custom rules, rate limiting and managed rules for `URI Path equals /api/v1/webhooks/razorpay` or `/api/webhooks/roxmint/collections`, method POST | The payment gateways' servers must reach the webhooks; the app verifies their signatures |
 | Bot Fight Mode | Off (or Super Bot Fight Mode with "Verified bots" allowed) | Free-plan Bot Fight Mode can't be skipped per path and blocks webhooks |
 | Speed → Rocket Loader | Off | Rewrites scripts; breaks the React app |
 | Caching | Default | HTML is not cached by default; `/build/*` is cached by its own headers |
@@ -263,7 +263,15 @@ sudo /www/wwwroot/eagleeye.wtf/deploy/health.sh --public
    `https://app.eagleeye.wtf/api/v1/webhooks/razorpay` with the events `payment.captured`,
    `payment.failed`, `order.paid`, `refund.processed` and all `payment.dispute.*` events, and the same secret.
 5. Make a ₹100 test recharge and check it is credited once (Admin → Payments).
-6. Check the **Admin dashboard → Needs attention** list is empty apart from expected items.
+6. Optional, **Roxmint hosted UPI** instead of Razorpay:
+   - In `shared/.env` set `ROXMINT_MODE=live`, `ROXMINT_API_SECRET`, `ROXMINT_WEBHOOK_SECRET` and
+     `ROXMINT_RETURN_URL=https://app.eagleeye.wtf/wallet/recharge/return`, then redeploy.
+   - In the Roxmint dashboard set the collection webhook to `https://app.eagleeye.wtf/api/webhooks/roxmint/collections`
+     (same webhook secret) and keep **same-amount auto-credit off**.
+   - Cloudflare: the WAF skip rule above must also cover `/api/webhooks/roxmint/collections`.
+   - In **Admin → Settings → Payments**, choose **Roxmint** under *Customers pay with*.
+   - Before going live, open two recharges for the same amount, pay only the second, and check that the second one is credited.
+7. Check the **Admin dashboard → Needs attention** list is empty apart from expected items.
 
 ---
 

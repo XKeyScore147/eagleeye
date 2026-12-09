@@ -28,6 +28,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(RazorpayGateway::class, fn () => config('services.razorpay.mode') === 'live'
             ? new LiveRazorpayGateway
             : new FakeRazorpayGateway);
+        $this->app->bind(\App\Services\Payments\Roxmint\RoxmintGateway::class, fn () => config('services.roxmint.mode') === 'live'
+            ? new \App\Services\Payments\Roxmint\LiveRoxmintGateway
+            : new \App\Services\Payments\Roxmint\FakeRoxmintGateway);
     }
 
     public function boot(): void

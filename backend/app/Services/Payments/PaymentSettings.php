@@ -36,7 +36,7 @@ class PaymentSettings
         if (! $s) {
             return;
         }
-        $map = ['mode' => 'services.razorpay.mode', 'key_id' => 'services.razorpay.key_id', 'min_paise' => 'eagleeye.recharge.min_paise',
+        $map = ['provider' => 'eagleeye.recharge.provider', 'mode' => 'services.razorpay.mode', 'key_id' => 'services.razorpay.key_id', 'min_paise' => 'eagleeye.recharge.min_paise',
             'max_paise' => 'eagleeye.recharge.max_paise', 'presets_paise' => 'eagleeye.recharge.presets_paise',
             'pending_expiry_hours' => 'eagleeye.recharge.pending_expiry_hours'];
         foreach ($map as $k => $cfg) {
@@ -60,6 +60,8 @@ class PaymentSettings
         $s = self::stored();
 
         return [
+            'provider' => RechargeService::activeProvider(),
+            'roxmint' => self::roxmintStatus(),
             'mode' => config('services.razorpay.mode'),
             'key_id' => (string) config('services.razorpay.key_id'),
             'min_rupees' => config('eagleeye.recharge.min_paise') / 100,
@@ -69,6 +71,26 @@ class PaymentSettings
             'saved_secrets' => array_values(array_filter(self::SECRETS, fn ($k) => ! empty($s[$k.'_enc']))),
             'secrets_from_env' => array_values(array_filter(self::SECRETS, fn ($k) => empty($s[$k.'_enc']) && config('services.razorpay._env_has_'.$k))),
             'webhook_url' => url('/api/v1/webhooks/razorpay'),
+        ];
+    }
+
+    /** Roxmint is configured in the server .env only; the page shows whether each part is set, never the values. */
+    public static function roxmintStatus(): array
+    {
+        $live = config('services.roxmint.mode') === 'live';
+        $apiSet = (string) config('services.roxmint.api_secret') !== '';
+        $hookSet = (string) config('services.roxmint.webhook_secret') !== '';
+
+        return [
+            'mode' => $live ? 'live' : 'fake',
+            'api_secret_set' => $apiSet,
+            'webhook_secret_set' => $hookSet,
+            'return_url' => \App\Services\Payments\Roxmint\RoxmintRecharges::returnUrl(),
+            'webhook_url' => url('/api/webhooks/roxmint/collections'),
+            'ready' => $live ? ($apiSet && $hookSet) : ! app()->isProduction(),
+            'problem' => $live
+                ? (! $apiSet || ! $hookSet ? 'Set ROXMINT_API_SECRET and ROXMINT_WEBHOOK_SECRET in the server .env, then redeploy.' : null)
+                : (app()->isProduction() ? 'ROXMINT_MODE is not live. Set ROXMINT_MODE=live and the secrets in the server .env.' : null),
         ];
     }
 

@@ -19,7 +19,7 @@ Artisan::command('eagleeye:recover-stale', function (VerificationService $svc) {
 
 Artisan::command('eagleeye:reconcile-payments', function (RechargeService $svc) {
     $s = $svc->reconcile();
-    $this->info("Checked {$s['checked']} pending recharges: {$s['credited']} credited, {$s['expired']} expired.");
+    $this->info("Razorpay: checked {$s['checked']} pending, {$s['credited']} credited, {$s['expired']} expired. Roxmint: checked {$s['roxmint_checked']}, {$s['roxmint_credited']} credited, {$s['roxmint_events_retried']} stored webhook events retried.");
 })->purpose('Credit captured Razorpay payments whose webhook or checkout confirmation was missed');
 
 Artisan::command('eagleeye:purge-retention', function () {
@@ -133,6 +133,8 @@ Artisan::command('eagleeye:health {--json : Machine-readable output}', function 
                 'APP_URL is not https' => ! str_starts_with((string) config('app.url'), 'https://'),
                 'SESSION_SECURE_COOKIE is off' => ! config('session.secure'),
                 'VERIFICATION_ENVIRONMENT must be test or production' => ! in_array(config('eagleeye.verification.environment'), ['test', 'production'], true),
+                'Roxmint is the active gateway but ROXMINT_MODE/secrets are not set' => \App\Services\Payments\RechargeService::activeProvider() === 'roxmint'
+                    && ! \App\Services\Payments\PaymentSettings::roxmintStatus()['ready'],
             ]));
 
             return $problems ? throw new RuntimeException(implode('; ', $problems)) : 'ok';

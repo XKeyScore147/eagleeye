@@ -9,6 +9,7 @@ use App\Models\PaymentRefund;
 use App\Models\RechargeOrder;
 use App\Models\User;
 use App\Services\Notifications\NotificationService;
+use App\Services\Payments\Roxmint\RoxmintRecharges;
 use App\Services\Wallet\WalletService;
 use App\Support\ApiError;
 use App\Support\Audit;
@@ -23,6 +24,8 @@ class RechargeService
         private readonly RazorpayGateway $gateway,
         private readonly WalletService $wallet,
         private readonly NotificationService $notifications,
+        private readonly RechargeCreditor $creditor,
+        private readonly RoxmintRecharges $roxmint,
     ) {}
 
     public function create(User $user, int $amountPaise): array
@@ -39,8 +42,13 @@ class RechargeService
             throw new ApiError('validation_failed', 'Check the highlighted fields.', 422, ['fields' => ['amount_paise' => ['Enter an amount between '.Money::format($min).' and '.Money::format($max).'.']]]);
         }
 
+        if (self::activeProvider() === 'roxmint') {
+            return $this->roxmint->checkoutPayload($this->roxmint->start($user, $amountPaise));
+        }
+
         $order = RechargeOrder::create([
             'user_id' => $user->id,
+            'provider' => 'razorpay',
             'receipt' => 'rch_'.Str::lower(Str::random(16)),
             'amount_paise' => $amountPaise,
             'currency' => 'INR',
@@ -52,10 +60,17 @@ class RechargeService
         return $this->checkoutPayload($order->fresh(), $user);
     }
 
+    /** razorpay | roxmint: the gateway new recharges use (Settings → Payments, else PAYMENT_PROVIDER). */
+    public static function activeProvider(): string
+    {
+        return config('eagleeye.recharge.provider') === 'roxmint' ? 'roxmint' : 'razorpay';
+    }
+
     public function checkoutPayload(RechargeOrder $order, User $user): array
     {
         return [
             'recharge_id' => $order->id,
+            'provider' => 'razorpay',
             'mode' => $this->gateway->mode(),
             'key_id' => $this->gateway->keyId(),
             'order_id' => $order->razorpay_order_id,
@@ -152,39 +167,22 @@ class RechargeService
         return 'marked_failed';
     }
 
-    /** The single place that credits a recharge. Exactly-once via row lock + unique posting reference. */
+    /** Razorpay checks (captured, same order), then the shared exactly-once credit. */
     public function applyCapturedPayment(RechargeOrder $order, array $payment, string $source): string
     {
-        return DB::transaction(function () use ($order, $payment, $source) {
-            $order = RechargeOrder::whereKey($order->id)->lockForUpdate()->first();
-            if ($order->status === 'paid') {
-                return 'already_credited';
-            }
-            if (($payment['status'] ?? '') !== 'captured') {
-                return 'not_captured';
-            }
-            if (($payment['order_id'] ?? null) !== $order->razorpay_order_id || (int) ($payment['amount'] ?? -1) !== (int) $order->amount_paise || strtoupper($payment['currency'] ?? '') !== $order->currency) {
-                BillingReviewItem::firstOrCreate(
-                    ['kind' => 'amount_mismatch', 'subject_type' => $order->getMorphClass(), 'subject_id' => $order->id],
-                    ['user_id' => $order->user_id, 'amount_paise' => (int) ($payment['amount'] ?? 0), 'description' => "Captured payment {$payment['id']} does not match recharge {$order->receipt} (order, amount or currency). Not credited."],
-                );
-                $order->update(['failure_reason' => 'Payment did not match order']);
+        if ($order->fresh()->status === 'paid') {
+            return 'already_credited';
+        }
+        if (($payment['status'] ?? '') !== 'captured') {
+            return 'not_captured';
+        }
+        if (($payment['order_id'] ?? null) !== $order->razorpay_order_id) {
+            $this->creditor->flagMismatch($order, "Captured payment {$payment['id']} belongs to another order, not recharge {$order->receipt}. Not credited.", (int) ($payment['amount'] ?? 0));
 
-                return 'mismatch';
-            }
+            return 'mismatch';
+        }
 
-            $entry = $this->wallet->credit($order->user_id, (int) $order->amount_paise, 'recharge', 'recharge:'.$order->razorpay_order_id, [
-                'label' => 'Wallet recharge',
-                'method' => 'razorpay',
-                'external_reference' => $payment['id'],
-                'source' => $order,
-            ]);
-            $order->update(['status' => 'paid', 'razorpay_payment_id' => $payment['id'], 'ledger_entry_id' => $entry->id, 'paid_at' => now(), 'failure_reason' => null]);
-            Audit::record('payment.recharge_credited', $order, ['amount_paise' => $order->amount_paise, 'source' => $source], null, $order->user_id);
-            DB::afterCommit(fn () => $this->notifications->notify($order->user, 'wallet_credited', ['email'], ['amount' => Money::format((int) $order->amount_paise), 'label' => 'Razorpay', 'reference' => $order->receipt]));
-
-            return 'credited';
-        });
+        return $this->creditor->credit($order, (string) $payment['id'], (int) ($payment['amount'] ?? -1), (string) ($payment['currency'] ?? ''), $source);
     }
 
     public function adminRefund(RechargeOrder $order, Admin $admin, int $amountPaise, string $reason): PaymentRefund
@@ -261,7 +259,7 @@ class RechargeService
     public function reconcile(): array
     {
         $stats = ['checked' => 0, 'credited' => 0, 'expired' => 0];
-        RechargeOrder::where('status', 'created')->whereNotNull('razorpay_order_id')->where('created_at', '<', now()->subMinutes(5))->orderBy('id')
+        RechargeOrder::where('provider', 'razorpay')->where('status', 'created')->whereNotNull('razorpay_order_id')->where('created_at', '<', now()->subMinutes(5))->orderBy('id')
             ->chunkById(100, function ($orders) use (&$stats) {
                 foreach ($orders as $order) {
                     $stats['checked']++;
@@ -284,6 +282,10 @@ class RechargeService
                     }
                 }
             });
+
+        foreach ($this->roxmint->reconcile() as $k => $v) {
+            $stats[$k] = ($stats[$k] ?? 0) + $v;
+        }
 
         return $stats;
     }

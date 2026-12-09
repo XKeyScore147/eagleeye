@@ -7,8 +7,8 @@ import { api, apiError } from '@/lib/api';
 import { formatDate, rupeesToPaise } from '@/lib/format';
 import { LedgerRow, Money, Paginated, WalletSummary } from '@/types';
 
-type Checkout = { recharge_id: number; mode: string; key_id: string; order_id: string; amount: Money; currency: string; name: string; description: string; prefill: Record<string, string> };
-type RechargeRow = { id: number; receipt: string; amount: Money; status: string; created_at: string; paid_at: string | null };
+type Checkout = { recharge_id: number; provider?: 'razorpay' | 'roxmint'; checkout_url?: string | null; mode: string; key_id: string; order_id: string; amount: Money; currency: string; name: string; description: string; prefill: Record<string, string> };
+type RechargeRow = { id: number; receipt: string; amount: Money; status: string; provider?: string; created_at: string; paid_at: string | null };
 
 declare global { interface Window { Razorpay?: any } }
 
@@ -25,7 +25,7 @@ function loadRazorpay(): Promise<void> {
 
 export default function Wallet({ wallet, can_recharge, status, recharge, transactions, recharges }: {
     wallet: WalletSummary; can_recharge: boolean; status: string;
-    recharge: { min: Money; max: Money; presets: Money[]; mode: string };
+    recharge: { min: Money; max: Money; presets: Money[]; mode: string; provider?: 'razorpay' | 'roxmint' };
     transactions: Paginated<LedgerRow>; recharges: RechargeRow[];
 }) {
     const [open, setOpen] = useState(false);
@@ -59,6 +59,7 @@ export default function Wallet({ wallet, can_recharge, status, recharge, transac
         try {
             const { data } = await api.post('/web/recharges', { amount_paise: paise });
             const c: Checkout = data.data;
+            if (c.provider === 'roxmint') { await openRoxmint(c); return; }
             setOpen(false);
             if (c.mode === 'fake') { setSimulator(c); return; }
             await loadRazorpay();
@@ -75,6 +76,22 @@ export default function Wallet({ wallet, can_recharge, status, recharge, transac
         } finally {
             setBusy(false);
         }
+    };
+
+    /** Roxmint hosted UPI checkout: go to Roxmint's page; it sends the customer back to /wallet/recharge/return. */
+    const openRoxmint = async (c: Checkout) => {
+        let url = c.checkout_url ?? null;
+        // If Roxmint's answer was uncertain, the server retries with the same idempotency key; wait briefly for the link.
+        for (let i = 0; !url && i < 6; i++) {
+            await new Promise((r) => setTimeout(r, 2500));
+            const { data } = await api.get(`/web/recharges/${c.recharge_id}/status`);
+            if (data.data.state !== 'pending') break;
+            url = data.data.checkout_url;
+        }
+        if (url) { window.location.assign(url); return; }
+        setOpen(false);
+        setNotice({ tone: 'amber', text: 'The UPI payment page is taking longer than usual to open. No money was taken. Check this recharge in a minute or try again.' });
+        router.reload({ only: ['recharges'] });
     };
 
     const simulate = async (outcome: 'captured' | 'failed') => {
@@ -119,6 +136,7 @@ export default function Wallet({ wallet, can_recharge, status, recharge, transac
                                 <li key={r.id} className="flex flex-wrap items-center gap-3 py-2.5">
                                     <span className="min-w-0 flex-1"><span className="block font-medium">{r.amount.formatted}</span><span className="text-xs text-ee-muted"><Mono>{r.receipt}</Mono> · {formatDate(r.created_at)}</span></span>
                                     <Badge tone={statusTone(r.status)}>{{ created: 'Awaiting payment', paid: 'Credited', failed: 'Failed', expired: 'Expired' }[r.status] ?? r.status}</Badge>
+                                    {r.status === 'created' && r.provider === 'roxmint' && <Link href={`/wallet/recharge/return?recharge=${r.id}`} className="text-xs text-ee-cyan hover:underline">Check status</Link>}
                                     {r.status === 'paid' && <Link href={`/wallet/receipts/${r.id}`} className="inline-flex items-center gap-1 text-xs text-ee-cyan hover:underline"><FileText className="size-3.5" />Receipt</Link>}
                                 </li>
                             ))}
@@ -159,7 +177,7 @@ export default function Wallet({ wallet, can_recharge, status, recharge, transac
                             <button key={p.paise} onClick={() => setAmount(String(p.paise / 100))} className={cx('rounded-ee border px-3 py-2 text-sm', rupeesToPaise(amount) === p.paise ? 'border-ee-cyan bg-ee-cyan/10 text-ee-cyan' : 'border-ee-border-strong text-ee-muted hover:text-ee-text')}>{p.formatted}</button>
                         ))}
                     </div>
-                    <Field label="Amount (₹)" htmlFor="amount" error={error ?? undefined} hint={`Minimum ${recharge.min.formatted}, maximum ${recharge.max.formatted}. Paid securely with Razorpay.`}>
+                    <Field label="Amount (₹)" htmlFor="amount" error={error ?? undefined} hint={`Minimum ${recharge.min.formatted}, maximum ${recharge.max.formatted}. ${recharge.provider === 'roxmint' ? 'You pay by UPI on a secure Roxmint page.' : 'Paid securely with Razorpay.'}`}>
                         <Input id="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} invalid={!!error} />
                     </Field>
                 </div>

@@ -16,3 +16,6 @@ Route::prefix('v1')->group(function () {
 
     Route::post('webhooks/razorpay', [WebhookController::class, 'razorpay']);
 });
+
+// Roxmint collection webhooks (signed; see RoxmintRecharges::handleWebhook).
+Route::post('webhooks/roxmint/collections', [WebhookController::class, 'roxmint'])->middleware('throttle:120,1');

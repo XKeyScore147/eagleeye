@@ -17,13 +17,14 @@ class PaymentSettingsController extends Controller
     {
         return Inertia::render('Admin/Settings/Payments', [
             'settings' => PaymentSettings::forDisplay(),
-            'events' => PaymentEvent::latest('id')->limit(15)->get(['id', 'source', 'event_type', 'status', 'result', 'razorpay_order_id', 'razorpay_payment_id', 'created_at']),
+            'events' => PaymentEvent::latest('id')->limit(15)->get(['id', 'provider', 'merchant_reference', 'source', 'event_type', 'status', 'result', 'razorpay_order_id', 'razorpay_payment_id', 'created_at']),
         ]);
     }
 
     public function save(Request $request)
     {
         $data = $request->validate([
+            'provider' => ['nullable', 'in:razorpay,roxmint'],
             'mode' => ['required', 'in:fake,live'],
             'key_id' => ['nullable', 'required_if:mode,live', 'string', 'max:60', 'regex:/^rzp_(test|live)_[A-Za-z0-9]+$/'],
             'min_rupees' => ['required', 'numeric', 'min:1', 'max:1000000'],
@@ -39,11 +40,15 @@ class PaymentSettingsController extends Controller
             'key_id.regex' => 'A Razorpay key ID starts with rzp_test_ or rzp_live_.',
             'presets_rupees.regex' => 'Enter amounts in rupees separated by commas, e.g. 500, 1000, 2500.',
         ]);
+        $data['provider'] ??= \App\Services\Payments\RechargeService::activeProvider();
+        if ($data['provider'] === 'roxmint' && ! PaymentSettings::roxmintStatus()['ready']) {
+            return back()->withErrors(['provider' => PaymentSettings::roxmintStatus()['problem'] ?? 'Roxmint is not configured.']);
+        }
         $clearing = in_array('key_secret', $data['clear'] ?? [], true);
         $hasSecret = ($data['secrets']['key_secret'] ?? '') !== ''
             || (! $clearing && (string) config('services.razorpay.key_secret') !== '')
             || ($clearing && config('services.razorpay._env_has_key_secret'));
-        if ($data['mode'] === 'live' && ! $hasSecret) {
+        if ($data['mode'] === 'live' && ! $hasSecret && $data['provider'] === 'razorpay') {
             return back()->withErrors(['secrets.key_secret' => 'Enter the key secret to use Razorpay.']);
         }
         $presets = array_values(array_unique(array_filter(array_map(fn ($v) => (int) round(((float) trim($v)) * 100), explode(',', (string) ($data['presets_rupees'] ?? ''))))));
@@ -53,11 +58,11 @@ class PaymentSettingsController extends Controller
         sort($presets);
 
         PaymentSettings::save([
-            'mode' => $data['mode'], 'key_id' => $data['key_id'] ?? '', 'min_paise' => $min, 'max_paise' => $max,
+            'provider' => $data['provider'], 'mode' => $data['mode'], 'key_id' => $data['key_id'] ?? '', 'min_paise' => $min, 'max_paise' => $max,
             'presets_paise' => $presets ?: [$min], 'pending_expiry_hours' => (int) $data['pending_expiry_hours'],
         ], $data['secrets'] ?? [], $data['clear'] ?? []);
         Audit::record('settings.payments_saved', null, [
-            'mode' => $data['mode'], 'key_id' => $data['key_id'] ?? null, 'min_paise' => $min, 'max_paise' => $max,
+            'provider' => $data['provider'], 'mode' => $data['mode'], 'key_id' => $data['key_id'] ?? null, 'min_paise' => $min, 'max_paise' => $max,
             'secrets_changed' => array_keys(array_filter($data['secrets'] ?? [], fn ($v) => $v !== null && $v !== '')), 'secrets_removed' => $data['clear'] ?? [],
         ]);
 

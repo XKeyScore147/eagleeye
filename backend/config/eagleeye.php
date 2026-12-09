@@ -45,6 +45,8 @@ return [
     ],
 
     'recharge' => [
+        // Which gateway new recharges use: razorpay | roxmint. A super admin can change it in Settings → Payments.
+        'provider' => env('PAYMENT_PROVIDER', 'razorpay'),
         'min_paise' => (int) env('RECHARGE_MIN_PAISE', 10000),     // ₹100
         'max_paise' => (int) env('RECHARGE_MAX_PAISE', 10000000),  // ₹1,00,000
         'presets_paise' => [50000, 100000, 250000, 500000],

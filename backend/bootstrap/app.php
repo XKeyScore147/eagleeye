@@ -32,7 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->redirectGuestsTo(fn (Request $r) => $r->is('admin', 'admin/*') ? route('admin.login') : route('portal.login'));
         $middleware->redirectUsersTo(fn (Request $r) => $r->is('admin', 'admin/*') ? '/admin' : '/');
-        $middleware->validateCsrfTokens(except: ['api/v1/webhooks/*']);
+        $middleware->validateCsrfTokens(except: ['api/v1/webhooks/*', 'api/webhooks/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['password', 'password_confirmation', 'code', 'id_number']);

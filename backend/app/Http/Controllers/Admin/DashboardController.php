@@ -145,7 +145,7 @@ class DashboardController extends Controller
         $add('applications.review', User::where('status', User::STATUS_PENDING)->count(), 'amber', 'Applications waiting for approval', '/admin/approvals',
             ($oldest = User::where('status', User::STATUS_PENDING)->min('status_changed_at')) ? 'Oldest since '.CarbonImmutable::parse($oldest)->diffForHumans() : null);
         $add('payments.manage', BillingReviewItem::where('status', 'open')->count(), 'rose', 'Billing items to review', '/admin/payments?tab=reviews', 'Refunds, closed-account balances, unclear charges');
-        $add('payments.manage', PaymentEvent::where('status', 'failed')->count(), 'rose', 'Razorpay webhook events failed', '/admin/payments?tab=events');
+        $add('payments.manage', PaymentEvent::where('status', 'failed')->count(), 'rose', 'Payment webhook events failed', '/admin/payments?tab=events');
         $add('payments.manage', RechargeOrder::where('status', 'created')->where('created_at', '<', now()->subMinutes(15))->where('created_at', '>', now()->subDay())->count(), 'amber', 'Recharges unpaid after 15 minutes', '/admin/payments', 'Run Reconcile if customers say they paid');
         $add('verification.view', VerificationRequest::where('outcome', 'failed')->where('created_at', '>', now()->subDay())->count(), 'rose', 'Checks failed in the last 24 hours', '/admin/activity?outcome=failed', 'Customers are not charged for these');
         $add('users.view', User::where('status', User::STATUS_MORE_INFO)->count(), 'neutral', 'Customers asked for more information', '/admin/users?status=more_info_required', 'Waiting on the customer');
@@ -154,7 +154,8 @@ class DashboardController extends Controller
         // Setup: things that silently break the customer experience.
         $delivery = app(DeliverySettings::class)->all();
         $add('notifications.manage', (int) (($delivery['email_driver'] ?? 'log') === 'log') + (int) (($delivery['mobile_driver'] ?? 'log') === 'log'), 'amber', 'OTP messages are not being delivered', '/admin/delivery', 'Email or mobile is set to "Log only"');
-        $add('settings.manage', (int) (config('services.razorpay.mode') !== 'live'), 'amber', 'Payments are in simulator mode', '/admin/settings/payments', 'No real money moves until Razorpay is set up');
+        $roxmintActive = \App\Services\Payments\RechargeService::activeProvider() === 'roxmint';
+        $add('settings.manage', (int) ($roxmintActive ? config('services.roxmint.mode') !== 'live' : config('services.razorpay.mode') !== 'live'), 'amber', 'Payments are in simulator mode', '/admin/settings/payments', 'No real money moves until '.($roxmintActive ? 'Roxmint' : 'Razorpay').' is set up');
         $add('admins.manage', app(\App\Services\Accounts\StaffTwoFactor::class)->mode() === 'authenticator' ? Admin::where('active', true)->whereNull('mfa_confirmed_at')->count() : 0, 'neutral', 'Staff without two-factor sign-in', '/admin/team');
 
         return $items;
