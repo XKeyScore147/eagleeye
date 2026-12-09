@@ -4,7 +4,7 @@
     "price_rupees": 25,
     "request_config": {
         "method": "POST",
-        "url": "https://api.bulkpe.in/client/linkedInVerify",
+        "url": "https://api.bulkpe.in/CLIENT/linkedInVerify",
         "query": [],
         "headers": {
             "Content-Type": "application/json",
@@ -40,16 +40,32 @@
     "response_schema": {
         "reference_path": "$.data.reference",
         "fields": [
-            { "key": "profile", "path": "$.data.profileUrl", "label": "LinkedIn profile", "format": "text", "mask": "none", "outcomes": ["verified", "no_match"] }
+            {
+                "key": "profile",
+                "path": "$.data.profile_url",
+                "label": "LinkedIn profile",
+                "format": "text",
+                "mask": "none",
+                "outcomes": [
+                    "verified",
+                    "no_match"
+                ]
+            }
         ],
         "repeatables": [
             {
                 "path": "$.data.data",
                 "label": "Email addresses found",
                 "max_rows": 10,
-                "outcomes": ["verified"],
+                "outcomes": [
+                    "verified"
+                ],
                 "columns": [
-                    { "path": "item", "label": "Email", "format": "text" }
+                    {
+                        "path": "item",
+                        "label": "Email",
+                        "format": "text"
+                    }
                 ]
             }
         ]
@@ -59,24 +75,43 @@
             "outcome": "failed",
             "match": "any",
             "conditions": [
-                { "path": "$.status", "op": "falsy" }
+                {
+                    "path": "$.status",
+                    "op": "falsy"
+                }
             ]
         },
         {
             "outcome": "verified",
             "match": "all",
             "conditions": [
-                { "path": "$.status", "op": "truthy" },
-                { "path": "$.message", "op": "equals", "value": "verified" },
-                { "path": "$.data.data[0].item", "op": "exists" }
+                {
+                    "path": "$.status",
+                    "op": "truthy"
+                },
+                {
+                    "path": "$.message",
+                    "op": "equals",
+                    "value": "verified"
+                },
+                {
+                    "path": "$.data.data[0].item",
+                    "op": "exists"
+                }
             ]
         },
         {
             "outcome": "no_match",
             "match": "all",
             "conditions": [
-                { "path": "$.status", "op": "truthy" },
-                { "path": "$.data.data[0].item", "op": "missing" }
+                {
+                    "path": "$.status",
+                    "op": "truthy"
+                },
+                {
+                    "path": "$.data.data[0].item",
+                    "op": "missing"
+                }
             ]
         }
     ],

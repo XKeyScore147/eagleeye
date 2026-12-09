@@ -1,0 +1,124 @@
+{
+    "eagleeye_setup": 1,
+    "check": "LinkedIn Phone Lookup",
+    "price_rupees": 25,
+    "request_config": {
+        "method": "POST",
+        "url": "https://api.bulkpe.in/CLIENT/linkedInVerify",
+        "query": [],
+        "headers": {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": "Bearer {{credential.authorization}}"
+        },
+        "body_type": "json",
+        "body": {
+            "profileUrl": "{{input.profile_url}}",
+            "type": "phone",
+            "reference": "{{meta.reference}}"
+        },
+        "timeout_seconds": 60,
+        "allow_redirects": false
+    },
+    "form_schema": {
+        "fields": [
+            {
+                "key": "profile_url",
+                "label": "LinkedIn profile URL",
+                "type": "text",
+                "required": true,
+                "placeholder": "https://www.linkedin.com/in/username/",
+                "hint": "Copy the full address of the person's LinkedIn profile",
+                "pattern": "^https://([a-z]{2,3}\\.)?linkedin\\.com/in/[A-Za-z0-9_%\\-]+/?$",
+                "pattern_message": "Enter a LinkedIn profile link like https://www.linkedin.com/in/username/",
+                "max_length": 200,
+                "strip_spaces": true,
+                "mask": "none"
+            }
+        ]
+    },
+    "response_schema": {
+        "reference_path": "$.data.reference",
+        "fields": [
+            {
+                "key": "profile",
+                "path": "$.data.profile_url",
+                "label": "LinkedIn profile",
+                "format": "text",
+                "mask": "none",
+                "outcomes": [
+                    "verified",
+                    "no_match"
+                ]
+            }
+        ],
+        "repeatables": [
+            {
+                "path": "$.data.data",
+                "label": "Phone numbers found",
+                "max_rows": 10,
+                "outcomes": [
+                    "verified"
+                ],
+                "columns": [
+                    {
+                        "path": "item",
+                        "label": "Phone number",
+                        "format": "text"
+                    }
+                ]
+            }
+        ]
+    },
+    "outcome_rules": [
+        {
+            "outcome": "failed",
+            "match": "any",
+            "conditions": [
+                {
+                    "path": "$.status",
+                    "op": "falsy"
+                }
+            ]
+        },
+        {
+            "outcome": "verified",
+            "match": "all",
+            "conditions": [
+                {
+                    "path": "$.status",
+                    "op": "truthy"
+                },
+                {
+                    "path": "$.message",
+                    "op": "equals",
+                    "value": "verified"
+                },
+                {
+                    "path": "$.data.data[0].item",
+                    "op": "exists"
+                }
+            ]
+        },
+        {
+            "outcome": "no_match",
+            "match": "all",
+            "conditions": [
+                {
+                    "path": "$.status",
+                    "op": "truthy"
+                },
+                {
+                    "path": "$.data.data[0].item",
+                    "op": "missing"
+                }
+            ]
+        }
+    ],
+    "consent": {
+        "required": true,
+        "version": "1",
+        "text": "I confirm I am looking up this person's phone number for a lawful purpose (journalism, investigation, law enforcement or due diligence) and will not use it for harassment, spam or unsolicited calls or messages.",
+        "purpose_required": true
+    }
+}
