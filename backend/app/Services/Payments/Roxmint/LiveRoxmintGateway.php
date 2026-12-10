@@ -72,8 +72,9 @@ class LiveRoxmintGateway implements RoxmintGateway
                 $this->backoff($try, $status === 429 ? $res->header('Retry-After') : null);
                 continue;
             }
-            Log::warning('Roxmint refused a request', ['what' => $what, 'status' => $status, 'code' => $this->code($res)]);
-            throw new RoxmintRejected("Roxmint refused the $what request (HTTP $status)", $status, $this->code($res));
+            $reason = $this->reason($res);
+            Log::warning('Roxmint refused a request', ['what' => $what, 'status' => $status, 'code' => $this->code($res), 'reason' => $reason]);
+            throw new RoxmintRejected("Roxmint refused the $what request (HTTP $status".($this->code($res) ? ', '.$this->code($res) : '').($reason ? ': '.$reason : '').')', $status, $this->code($res));
         }
 
         throw new RoxmintUncertain("Roxmint $what did not answer cleanly after ".self::MAX_TRIES." tries ($last)");
@@ -96,6 +97,17 @@ class LiveRoxmintGateway implements RoxmintGateway
         }
 
         return isset($json['data']) && is_array($json['data']) && ! isset($json['attempt_id']) ? $json['data'] : $json;
+    }
+
+    /** Roxmint's own error text, shortened. Never includes our request or headers. */
+    private function reason(Response $res): ?string
+    {
+        $m = $res->json('error.message') ?? $res->json('message') ?? $res->json('error');
+        if (! is_scalar($m)) {
+            $m = mb_substr(trim(strip_tags($res->body())), 0, 160);
+        }
+
+        return $m === '' ? null : mb_substr((string) $m, 0, 160);
     }
 
     private function code(Response $res): ?string

@@ -172,8 +172,10 @@ class RoxmintRechargeTest extends TestCase
     {
         $this->createPlan = ['422'];
         $this->actingAsUser($user = $this->approvedUser(0));
-        $this->postJson('/portal-api/v1/web/recharges', ['amount_paise' => 50000])->assertStatus(502)->assertJsonPath('error.code', 'payment_gateway_error');
-        $this->assertSame('failed', RechargeOrder::where('user_id', $user->id)->sole()->status);
+        $this->postJson('/portal-api/v1/web/recharges', ['amount_paise' => 50000])->assertStatus(422)->assertJsonPath('error.code', 'payment_gateway_error');
+        $o = RechargeOrder::where('user_id', $user->id)->sole();
+        $this->assertSame('failed', $o->status);
+        $this->assertStringContainsString('HTTP 422', $o->last_error);
     }
 
     public function test_webhook_rejects_bad_signatures_and_stale_timestamps(): void

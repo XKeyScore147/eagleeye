@@ -101,7 +101,7 @@ class StaffTwoFactor
             : $this->email->send($to, 'Your EagleEye sign-in code', $message);
         if (! ($result['ok'] ?? false)) {
             Log::warning('Staff sign-in code could not be sent', ['admin_id' => $admin->id, 'channel' => $channel, 'error' => $result['error'] ?? null]);
-            throw new ApiError('otp_send_failed', 'The code could not be sent ('.($result['error'] ?? 'delivery failed').'). Check Settings → Notifications.', 502);
+            throw new ApiError('otp_send_failed', 'The code could not be sent ('.($result['error'] ?? 'delivery failed').'). Check Settings → Notifications.', 503);
         }
 
         Cache::put($key, ['hash' => $this->hash($admin, $code), 'attempts' => 0, 'sent_at' => now()->getTimestamp()], now()->addMinutes(self::TTL_MINUTES));

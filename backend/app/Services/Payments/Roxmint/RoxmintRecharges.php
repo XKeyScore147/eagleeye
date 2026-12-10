@@ -57,7 +57,8 @@ class RoxmintRecharges
         $this->initiate($order);
         $order->refresh();
         if ($order->status === 'failed') {
-            throw new ApiError('payment_gateway_error', 'The UPI payment service refused this recharge. No money was taken. Try again later.', 502);
+            // 422, not 502: Cloudflare replaces 502 answers with its own error page.
+            throw new ApiError('payment_gateway_error', 'The UPI payment service refused this recharge. No money was taken. Try again later.', 422);
         }
 
         return $order;

@@ -37,7 +37,7 @@ class PaymentController extends Controller
                 ->latest('id')->paginate(25)->withQueryString()->through(fn ($o) => [
                     'id' => $o->id, 'receipt' => strtoupper($o->receipt), 'user' => ['id' => $o->user_id, 'name' => $o->user?->name, 'email' => $o->user?->email],
                     'amount' => Money::format((int) $o->amount_paise), 'amount_paise' => (int) $o->amount_paise, 'status' => $o->status, 'order_id' => $o->orderReference(),
-                    'payment_id' => $o->paymentReference(), 'utr' => $o->provider_utr, 'provider' => $o->provider, 'refundable' => $o->provider === 'razorpay', 'failure_reason' => $o->failure_reason, 'created_at' => $o->created_at->toIso8601String(), 'paid_at' => $o->paid_at?->toIso8601String(),
+                    'payment_id' => $o->paymentReference(), 'utr' => $o->provider_utr, 'provider' => $o->provider, 'refundable' => $o->provider === 'razorpay', 'failure_reason' => $o->failure_reason ? $o->failure_reason.($o->last_error ? ' — '.$o->last_error : '') : $o->last_error, 'created_at' => $o->created_at->toIso8601String(), 'paid_at' => $o->paid_at?->toIso8601String(),
                     'refunded_paise' => (int) $o->refunds->where('kind', 'refund')->sum('amount_paise'),
                     'refunds' => $o->refunds->map(fn ($r) => ['kind' => $r->kind, 'external_id' => $r->external_id, 'amount' => Money::format((int) $r->amount_paise), 'status' => $r->status, 'shortfall' => $r->shortfall_paise ? Money::format((int) $r->shortfall_paise) : null]),
                 ]);

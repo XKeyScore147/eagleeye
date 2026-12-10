@@ -22,7 +22,7 @@ class LiveRazorpayGateway implements RazorpayGateway
             throw new ApiError('payment_gateway_unavailable', 'The payment service is unreachable. Try again shortly.', 503);
         }
         if (! $res->successful()) {
-            throw new ApiError('payment_gateway_error', 'The payment service rejected the request.', 502, ['gateway_code' => $res->json('error.code')]);
+            throw new ApiError('payment_gateway_error', 'The payment service rejected the request.', 422, ['gateway_code' => $res->json('error.code')]);
         }
 
         return $res->json();
