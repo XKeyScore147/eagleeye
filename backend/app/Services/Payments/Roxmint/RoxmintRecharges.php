@@ -40,6 +40,8 @@ class RoxmintRecharges
             'amount' => ['minor' => $amountPaise, 'currency' => 'INR'],
             'merchant_reference' => $reference,
             'presentation' => 'PAYXL_ONLY',
+            // Required by Roxmint. WEB: EagleEye always opens Roxmint's hosted checkout URL in the browser.
+            'device' => ['platform' => 'WEB'],
             'return_url' => self::returnUrl(),
         ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
@@ -58,6 +60,9 @@ class RoxmintRecharges
         $order->refresh();
         if ($order->status === 'failed') {
             // 422, not 502: Cloudflare replaces 502 answers with its own error page.
+            if (str_contains((string) $order->last_error, 'no_compatible_collection_source')) {
+                throw new ApiError('payment_unavailable', 'UPI payment is not available for this amount right now. No money was taken. Try a different amount or try again later.', 422);
+            }
             throw new ApiError('payment_gateway_error', 'The UPI payment service refused this recharge. No money was taken. Try again later.', 422);
         }
 

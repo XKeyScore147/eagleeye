@@ -53,6 +53,9 @@ class RoxmintRechargeTest extends TestCase
             if ($step === 'timeout') {
                 throw new ConnectionException('Operation timed out');
             }
+            if ($step === 'nosource') {
+                return Http::response(['error' => 'no_compatible_collection_source', 'evaluated' => [['reason' => 'amount_below_minimum', 'minimum_amount' => 20000]]], 409);
+            }
             if ($step !== 'ok') {
                 return Http::response(['error' => ['code' => 'x']], (int) $step);
             }
@@ -130,6 +133,7 @@ class RoxmintRechargeTest extends TestCase
         $this->assertSame('PAYXL_ONLY', $sent['presentation']);
         $this->assertSame('https://app.example.test/wallet/recharge/return', $sent['return_url']);
         $this->assertArrayNotHasKey('customer', $sent);
+        $this->assertSame(['platform' => 'WEB'], $sent['device']);
 
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->url() === 'https://roxmint.test/api/v2/collections'
             && $r->header('Idempotency-Key')[0] === $o->idempotency_key && $r->header('Authorization')[0] === 'Bearer rox_test_api_secret'
@@ -432,5 +436,16 @@ class RoxmintRechargeTest extends TestCase
         $this->assertSame('UTR_CONFIRMED', $o->provider_evidence_status);
         $this->assertSame(1, $this->credits($user));
         $this->assertSame(50000, $this->balances($user)['posted']);
+    }
+
+    public function test_no_compatible_source_is_a_definite_refusal_not_a_retry(): void
+    {
+        $this->createPlan = ['nosource'];
+        $this->actingAsUser($user = $this->approvedUser(0));
+        $this->postJson('/portal-api/v1/web/recharges', ['amount_paise' => 10000])->assertStatus(422)->assertJsonPath('error.code', 'payment_unavailable');
+        $o = RechargeOrder::where('user_id', $user->id)->sole();
+        $this->assertSame('failed', $o->status);
+        $this->assertStringContainsString('amount_below_minimum', $o->last_error);
+        $this->assertCount(1, $this->creates, 'not retried');
     }
 }

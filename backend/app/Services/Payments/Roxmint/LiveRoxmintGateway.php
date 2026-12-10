@@ -63,6 +63,12 @@ class LiveRoxmintGateway implements RoxmintGateway
                 return $res;
             }
             $status = $res->status();
+            if ($status === 409 && $this->isNoSource($res)) {
+                // A definite answer, not a conflict: no Roxmint source can take this payment (e.g. amount below minimum).
+                $detail = mb_substr(preg_replace('/\s+/', ' ', $res->body()), 0, 200);
+                Log::warning('Roxmint has no source for this payment', ['what' => $what, 'detail' => $detail]);
+                throw new RoxmintRejected("Roxmint refused the $what request (HTTP 409, no_compatible_collection_source: $detail)", 409, 'no_compatible_collection_source');
+            }
             if ($status === 409) {
                 // Same key still being processed, or reused with a different body. Either way: don't guess.
                 throw new RoxmintUncertain("Roxmint $what conflict (HTTP 409".($this->code($res) ? ', '.$this->code($res) : '').')');
@@ -97,6 +103,12 @@ class LiveRoxmintGateway implements RoxmintGateway
         }
 
         return isset($json['data']) && is_array($json['data']) && ! isset($json['attempt_id']) ? $json['data'] : $json;
+    }
+
+    private function isNoSource(Response $res): bool
+    {
+        return in_array('no_compatible_collection_source', array_filter([$this->code($res), $this->reason($res)]), true)
+            || str_contains($res->body(), 'no_compatible_collection_source');
     }
 
     /** Roxmint's own error text, shortened. Never includes our request or headers. */
