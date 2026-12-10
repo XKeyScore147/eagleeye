@@ -84,7 +84,7 @@ class RoxmintRechargeTest extends TestCase
         return $this->postJson('/portal-api/v1/web/recharges', ['amount_paise' => $paise])->assertCreated()->json('data');
     }
 
-    private function webhook(array $body, ?string $secret = null, ?int $ts = null, ?string $sig = null)
+    private function webhook(array $body, ?string $secret = null, ?int $ts = null, ?string $sig = null, ?string $eventId = null)
     {
         $raw = json_encode($body, JSON_UNESCAPED_SLASHES);
         $ts ??= time();
@@ -92,14 +92,15 @@ class RoxmintRechargeTest extends TestCase
 
         return $this->call('POST', '/api/webhooks/roxmint/collections', [], [], [], [
             'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
-            'HTTP_X_ROXMINT_SIGNATURE' => $sig, 'HTTP_X_ROXMINT_TIMESTAMP' => (string) $ts,
+            'HTTP_X_PAYXL_SIGNATURE' => $sig, 'HTTP_X_PAYXL_TIMESTAMP' => (string) $ts,
+            'HTTP_X_PAYXL_EVENT_ID' => $eventId ?? (string) ($body['id'] ?? 'evt_'.Str::random(10)),
         ], $raw);
     }
 
     private function success(RechargeOrder $o, ?int $amount = null, string $eventId = 'evt_1'): array
     {
         return ['id' => $eventId, 'type' => 'payment.success', 'data' => [
-            'paymentId' => 'pay_'.$o->id, 'merchantReference' => $o->merchant_reference,
+            'paymentId' => $o->fresh()->provider_attempt_id, 'merchantReference' => $o->merchant_reference,
             'amountPaise' => $amount ?? (int) $o->amount_paise, 'currency' => 'INR', 'status' => 'SUCCESS',
         ]];
     }
@@ -187,8 +188,8 @@ class RoxmintRechargeTest extends TestCase
         // Signature over different bytes (body re-serialised) does not verify.
         $raw = json_encode($this->success($o));
         $this->call('POST', '/api/webhooks/roxmint/collections', [], [], [], [
-            'CONTENT_TYPE' => 'application/json', 'HTTP_X_ROXMINT_TIMESTAMP' => (string) time(),
-            'HTTP_X_ROXMINT_SIGNATURE' => hash_hmac('sha256', time().'.'.$raw.' ', self::SECRET),
+            'CONTENT_TYPE' => 'application/json', 'HTTP_X_PAYXL_TIMESTAMP' => (string) time(), 'HTTP_X_PAYXL_EVENT_ID' => 'evt_x',
+            'HTTP_X_PAYXL_SIGNATURE' => hash_hmac('sha256', time().'.'.$raw.' ', self::SECRET),
         ], $raw)->assertStatus(401);
 
         $this->assertSame(0, PaymentEvent::where('provider', 'roxmint')->count());
@@ -209,7 +210,7 @@ class RoxmintRechargeTest extends TestCase
         $this->assertSame(75000, $this->balances($user)['posted']);
         $o->refresh();
         $this->assertSame('paid', $o->status);
-        $this->assertSame('pay_'.$o->id, $o->provider_payment_id);
+        $this->assertSame($o->provider_attempt_id, $o->provider_payment_id);
         $this->assertSame('recharge:'.$o->merchant_reference, WalletLedgerEntry::find($o->ledger_entry_id)->posting_reference);
     }
 
@@ -350,5 +351,84 @@ class RoxmintRechargeTest extends TestCase
         $this->assertSame('roxmint', \App\Services\Payments\RechargeService::activeProvider());
         $this->post('/admin/settings/payments', $base + ['provider' => 'razorpay'])->assertSessionHasNoErrors();
         $this->assertSame('razorpay', \App\Services\Payments\RechargeService::activeProvider());
+    }
+
+    private function challenge(array $body, array $headers = [])
+    {
+        return $this->call('POST', '/api/webhooks/roxmint/collections', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'] + $headers, json_encode($body));
+    }
+
+    public function test_endpoint_setup_challenge_is_echoed_and_kept_apart_from_payments(): void
+    {
+        $this->challenge(['challenge' => 'abc123XYZ'])->assertOk()->assertExactJson(['challenge' => 'abc123XYZ']);
+        $this->challenge(['type' => 'endpoint.verification', 'challenge' => 'c-2'])->assertOk()->assertExactJson(['challenge' => 'c-2']);
+
+        // Signed challenge: the signature must verify.
+        $raw = json_encode(['challenge' => 'signed-1']);
+        $ts = (string) time();
+        $this->challenge(['challenge' => 'signed-1'], ['HTTP_X_PAYXL_TIMESTAMP' => $ts, 'HTTP_X_PAYXL_SIGNATURE' => hash_hmac('sha256', $ts.'.'.$raw, self::SECRET)])
+            ->assertOk()->assertExactJson(['challenge' => 'signed-1']);
+        $this->challenge(['challenge' => 'signed-1'], ['HTTP_X_PAYXL_TIMESTAMP' => $ts, 'HTTP_X_PAYXL_SIGNATURE' => str_repeat('a', 64)])->assertStatus(401);
+
+        // A challenge never stores an event or credits anything, even if it carries payment-looking data.
+        $user = $this->approvedUser(0);
+        $o = RechargeOrder::findOrFail($this->start($user)['recharge_id']);
+        $this->challenge(['challenge' => 'x'] + $this->success($o))->assertOk()->assertExactJson(['challenge' => 'x']);
+        $this->assertSame(0, PaymentEvent::where('provider', 'roxmint')->count());
+        $this->assertSame(0, $this->credits($user));
+
+        // Without a challenge, an unsigned payment event is still refused.
+        $this->challenge($this->success($o))->assertStatus(401);
+    }
+
+    public function test_events_are_deduplicated_by_the_payxl_event_id_header(): void
+    {
+        $user = $this->approvedUser(0);
+        $o = RechargeOrder::findOrFail($this->start($user)['recharge_id']);
+        $body = $this->success($o);
+        unset($body['id']);
+
+        $this->webhook($body, eventId: 'evt_hdr_1')->assertOk()->assertJsonPath('status', 'credited');
+        $this->webhook($body, eventId: 'evt_hdr_1')->assertOk()->assertJsonPath('status', 'duplicate');
+        $this->assertSame(1, PaymentEvent::where('provider', 'roxmint')->count());
+        $this->assertSame(1, $this->credits($user));
+    }
+
+    public function test_payment_id_must_match_the_stored_recharge(): void
+    {
+        $user = $this->approvedUser(0);
+        $o = RechargeOrder::findOrFail($this->start($user)['recharge_id']);
+        $other = RechargeOrder::findOrFail($this->start($user)['recharge_id']);
+        $body = $this->success($o);
+        $body['data']['paymentId'] = $other->provider_attempt_id; // someone else's payment, our reference
+
+        $this->webhook($body)->assertOk()->assertJsonPath('status', 'mismatch');
+        $this->assertSame(0, $this->credits($user));
+        $this->assertSame('created', $o->fresh()->status);
+    }
+
+    public function test_gpay_success_with_pending_utr_is_credited_and_the_utr_is_fetched_later(): void
+    {
+        $user = $this->approvedUser(0);
+        $o = RechargeOrder::findOrFail($this->start($user)['recharge_id']);
+        $body = $this->success($o);
+        $body['data'] += ['utr' => null, 'evidenceStatus' => 'UTR_PENDING', 'app' => 'GPAY'];
+
+        $this->webhook($body)->assertOk()->assertJsonPath('status', 'credited');
+        $o->refresh();
+        $this->assertSame('paid', $o->status);
+        $this->assertNull($o->provider_utr);
+        $this->assertSame('UTR_PENDING', $o->provider_evidence_status);
+        $this->assertSame(50000, $this->balances($user)['posted']);
+
+        // Later the status API knows the UTR: reconcile records it without touching the money.
+        $this->statusOverride[$o->provider_attempt_id] = ['status' => 'SUCCESS', 'utr' => '412345678901', 'evidenceStatus' => 'UTR_CONFIRMED'];
+        $this->travel(31)->minutes();
+        $this->artisan('eagleeye:reconcile-payments')->assertExitCode(0);
+        $o->refresh();
+        $this->assertSame('412345678901', $o->provider_utr);
+        $this->assertSame('UTR_CONFIRMED', $o->provider_evidence_status);
+        $this->assertSame(1, $this->credits($user));
+        $this->assertSame(50000, $this->balances($user)['posted']);
     }
 }

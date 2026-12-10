@@ -198,7 +198,7 @@ class PortalController extends Controller
         return Inertia::render('Portal/Receipt', ['receipt' => [
             'number' => strtoupper($order->receipt), 'name' => $request->user()->name, 'email' => $request->user()->email,
             'amount' => Money::format((int) $order->amount_paise), 'payment_reference' => $order->paymentReference(),
-            'order_reference' => $order->orderReference(), 'method' => $order->providerLabel(), 'paid_at' => $order->paid_at?->toIso8601String(),
+            'order_reference' => $order->orderReference(), 'utr' => $order->provider_utr, 'method' => $order->providerLabel(), 'paid_at' => $order->paid_at?->toIso8601String(),
         ]]);
     }
 

@@ -17,17 +17,24 @@ class WebhookController extends Controller
     }
 
     /**
-     * POST /api/webhooks/roxmint/collections. getContent() is the raw request body, read before any JSON parsing.
-     * 2xx only after the event is stored; bad signatures get 401 and nothing is stored.
+     * POST /api/webhooks/roxmint/collections.
+     * Setup challenges are answered with {"challenge": "..."} and nothing else happens.
+     * Payment events: getContent() is the raw body, verified with x-payxl-timestamp / x-payxl-signature,
+     * deduplicated by x-payxl-event-id, and stored before the 2xx.
      */
     public function roxmint(Request $request, RoxmintRecharges $roxmint)
     {
-        $result = $roxmint->handleWebhook(
-            $request->getContent(),
-            $request->header('X-Roxmint-Signature'),
-            $request->header('X-Roxmint-Timestamp'),
-            $request->header('X-Roxmint-Event-Id'),
-        );
+        $raw = $request->getContent();
+        $signature = $request->header('x-payxl-signature') ?? $request->header('x-roxmint-signature');
+        $timestamp = $request->header('x-payxl-timestamp') ?? $request->header('x-roxmint-timestamp');
+
+        $query = $request->query('challenge');
+        if (($challenge = $roxmint->setupChallenge($raw, is_string($query) ? $query : null, $signature, $timestamp)) !== null) {
+            return response()->json(['challenge' => $challenge]);
+        }
+
+        $result = $roxmint->handleWebhook($raw, $signature, $timestamp,
+            $request->header('x-payxl-event-id') ?? $request->header('x-roxmint-event-id'));
 
         return response()->json($result);
     }

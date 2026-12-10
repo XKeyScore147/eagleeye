@@ -4,7 +4,7 @@ import { Wordmark } from '@/Components/Brand';
 import { Button, Mono } from '@/Components/ui';
 import { formatDate } from '@/lib/format';
 
-export default function Receipt({ receipt }: { receipt: { number: string; name: string; email: string; amount: string; payment_reference: string; order_reference: string; method?: string; paid_at: string } }) {
+export default function Receipt({ receipt }: { receipt: { number: string; name: string; email: string; amount: string; payment_reference: string; order_reference: string; method?: string; utr?: string | null; paid_at: string } }) {
     return (
         <PortalLayout title={`Receipt ${receipt.number}`}>
             <div className="mx-auto max-w-xl rounded-ee border border-ee-border bg-ee-surface p-8 print:border-0 print:bg-white print:text-black">
@@ -23,6 +23,7 @@ export default function Receipt({ receipt }: { receipt: { number: string; name: 
                         ['Paid with', receipt.method ?? 'Razorpay'],
                         ['Payment reference', <Mono key="p">{receipt.payment_reference}</Mono>],
                         ['Order reference', <Mono key="o">{receipt.order_reference}</Mono>],
+                        ...(receipt.utr ? [['UPI reference (UTR)', <Mono key="u">{receipt.utr}</Mono>]] : []),
                     ].map(([k, v], i) => (
                         <div key={i} className="flex justify-between gap-4 border-b border-ee-border/60 py-2"><dt className="text-ee-muted">{k}</dt><dd className="text-right">{v}</dd></div>
                     ))}

@@ -114,6 +114,7 @@ class RechargeController extends Controller
             'payment_reference' => $order->paymentReference(),
             'order_reference' => $order->orderReference(),
             'method' => $order->providerLabel(),
+            'utr' => $order->provider_utr,
             'paid_at' => $order->paid_at?->toIso8601String(),
             'description' => 'EagleEye prepaid wallet credit',
             'refunds' => $order->refunds->map(fn ($r) => ['kind' => $r->kind, 'amount' => Money::toArray((int) $r->amount_paise), 'status' => $r->status, 'reference' => $r->external_id]),

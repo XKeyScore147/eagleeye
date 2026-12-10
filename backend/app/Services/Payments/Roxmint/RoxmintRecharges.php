@@ -194,8 +194,12 @@ class RoxmintRecharges
                 return 'mismatch';
             }
             $payment = $res['payment_id'] ?? $res['paymentId'] ?? $order->provider_attempt_id;
+            $result = $this->creditor->credit($order, (string) $payment, (int) $amount, (string) $currency, $source);
+            if (in_array($result, ['credited', 'already_credited'], true)) {
+                $this->saveEvidence($order, $res['utr'] ?? null, $res['evidenceStatus'] ?? $res['evidence_status'] ?? null);
+            }
 
-            return $this->creditor->credit($order, (string) $payment, (int) $amount, (string) $currency, $source);
+            return $result;
         }
         if (isset(self::FINAL[$status])) {
             RechargeOrder::whereKey($order->id)->where('status', 'created')->update([
@@ -218,17 +222,43 @@ class RoxmintRecharges
     // ---------------------------------------------------------------- webhooks
 
     /**
-     * POST /api/webhooks/roxmint/collections. $rawBody must be the exact request bytes.
-     * Returns once the event is durably stored; processing failures are retried by reconcile().
+     * Endpoint setup: Roxmint verifies the URL by sending a challenge and expects {"challenge":"<same value>"} back.
+     * Kept apart from payment events: a challenge is never stored, deduplicated or allowed near the wallet.
+     * If the request carries a signature it must verify; an unsigned challenge is answered too, because echoing
+     * a value changes nothing and Roxmint may verify the URL before the signing secret is saved here.
+     *
+     * @return string|null the challenge to echo, or null when this is not a setup challenge
      */
-    public function handleWebhook(string $rawBody, ?string $signature, ?string $timestamp, ?string $headerEventId): array
+    public function setupChallenge(string $rawBody, ?string $queryChallenge, ?string $signature, ?string $timestamp): ?string
+    {
+        $body = json_decode($rawBody, true);
+        $challenge = is_array($body) && array_key_exists('challenge', $body) ? $body['challenge'] : $queryChallenge;
+        if ($challenge === null || $challenge === '') {
+            return null;
+        }
+        if (is_array($body) && isset($body['data']) && ! array_key_exists('challenge', $body)) {
+            return null; // a payment event, whatever the query string says
+        }
+        if (! is_string($challenge) || strlen($challenge) > 512) {
+            throw new ApiError('invalid_challenge', 'Challenge must be a string of at most 512 characters.', 400);
+        }
+        if ($signature !== null && $signature !== '') {
+            $this->verifySignature($rawBody, $signature, $timestamp);
+        }
+        Log::info('Roxmint endpoint verification challenge answered', ['signed' => (bool) $signature]);
+
+        return $challenge;
+    }
+
+    /** Hex HMAC-SHA256 over "<timestamp>.<raw body>", constant-time compare, timestamp within the allowed window. */
+    public function verifySignature(string $rawBody, ?string $signature, ?string $timestamp): void
     {
         $secret = (string) config('services.roxmint.webhook_secret');
         if ($secret === '' || ! $signature || ! $timestamp || ! ctype_digit($timestamp)) {
             throw new ApiError('invalid_signature', 'Webhook signature missing or invalid.', 401);
         }
         $expected = hash_hmac('sha256', $timestamp.'.'.$rawBody, $secret);
-        $given = strtolower(trim(preg_replace('/^(sha256|v1)=/i', '', $signature)));
+        $given = strtolower(trim((string) preg_replace('/^(sha256|v1)=/i', '', $signature)));
         if (! hash_equals($expected, $given)) {
             throw new ApiError('invalid_signature', 'Webhook signature missing or invalid.', 401);
         }
@@ -237,6 +267,15 @@ class RoxmintRecharges
         if (abs(now()->getTimestamp() - $ts) > (int) config('services.roxmint.webhook_tolerance_seconds', 300)) {
             throw new ApiError('stale_webhook', 'Webhook timestamp is outside the allowed window.', 401);
         }
+    }
+
+    /**
+     * A payment event. $rawBody must be the exact request bytes (read before any JSON parsing).
+     * Returns once the event is durably stored; processing failures are retried by reconcile().
+     */
+    public function handleWebhook(string $rawBody, ?string $signature, ?string $timestamp, ?string $headerEventId): array
+    {
+        $this->verifySignature($rawBody, $signature, $timestamp);
 
         $body = json_decode($rawBody, true);
         if (! is_array($body)) {
@@ -254,7 +293,7 @@ class RoxmintRecharges
                 'event_id' => mb_substr('roxmint:'.$eventId, 0, 120),
                 'event_type' => mb_substr($type, 0, 64),
                 'merchant_reference' => is_scalar($data['merchantReference'] ?? null) ? mb_substr((string) $data['merchantReference'], 0, 64) : null,
-                'payload_summary' => ['type' => $type, 'data' => array_intersect_key($data, array_flip(['paymentId', 'merchantReference', 'amountPaise', 'currency', 'status', 'attemptId']))],
+                'payload_summary' => ['type' => $type, 'data' => array_intersect_key($data, array_flip(['paymentId', 'merchantReference', 'amountPaise', 'currency', 'status', 'attemptId', 'utr', 'evidenceStatus', 'app']))],
             ]);
         } catch (UniqueConstraintViolationException) {
             return ['status' => 'duplicate'];
@@ -303,21 +342,29 @@ class RoxmintRecharges
                 return in_array($result, ['credited', 'already_credited', 'mismatch'], true) ? $done('processed', $result) : $done('pending_match', 'confirm_'.$result);
             }
             // Every field must agree with the recharge before the event may reach the credit function.
+            $payment = is_scalar($d['paymentId'] ?? null) && $d['paymentId'] !== '' ? (string) $d['paymentId'] : null;
+            if (! $payment) {
+                return $done('processed', $this->syncStatus($order, 'webhook_confirm')); // no id to match: ask Roxmint
+            }
             $amount = $d['amountPaise'] ?? null;
+            $paymentOk = in_array($payment, array_filter([$order->provider_attempt_id, $order->provider_payment_id]), true);
             $amountOk = (is_int($amount) || (is_string($amount) && ctype_digit($amount))) && (int) $amount === (int) $order->amount_paise;
             $currencyOk = strtoupper((string) ($d['currency'] ?? '')) === strtoupper($order->currency);
             $attemptOk = ! isset($d['attemptId']) || $d['attemptId'] === $order->provider_attempt_id;
-            if (! $amountOk || ! $currencyOk || ! $attemptOk) {
-                $this->creditor->flagMismatch($order, "Roxmint success event {$event->event_id} does not match recharge {$order->receipt} (amount, currency or attempt). Not credited.", is_numeric($amount) ? (int) $amount : 0);
+            if (! $paymentOk || ! $amountOk || ! $currencyOk || ! $attemptOk) {
+                $this->creditor->flagMismatch($order, "Roxmint success event {$event->event_id} does not match recharge {$order->receipt} (payment id, amount, currency or attempt). Not credited.", is_numeric($amount) ? (int) $amount : 0);
 
                 return $done('processed', 'mismatch');
             }
-            $payment = is_scalar($d['paymentId'] ?? null) && $d['paymentId'] !== '' ? (string) $d['paymentId'] : null;
-            if (! $payment) {
-                return $done('processed', $this->syncStatus($order, 'webhook_confirm'));
+
+            // A verified GPay success may come with utr: null and evidenceStatus UTR_PENDING. The payment is still
+            // confirmed, so it is credited; the UTR is filled in later from the status API (reconcile()).
+            $result = $this->creditor->credit($order, $payment, (int) $amount, (string) $d['currency'], 'webhook');
+            if (in_array($result, ['credited', 'already_credited'], true)) {
+                $this->saveEvidence($order, $d['utr'] ?? null, $d['evidenceStatus'] ?? null);
             }
 
-            return $done('processed', $this->creditor->credit($order, $payment, (int) $amount, (string) $d['currency'], 'webhook'));
+            return $done('processed', $result);
         }
 
         if (in_array($type, ['payment.failed', 'payment.expired'], true)) {
@@ -326,6 +373,40 @@ class RoxmintRecharges
         }
 
         return $done('ignored', 'unhandled_type');
+    }
+
+    /** Store the UPI reference once known. Never touches money or status; a known UTR is never blanked. */
+    public function saveEvidence(RechargeOrder $order, mixed $utr, mixed $evidenceStatus): void
+    {
+        $update = [];
+        if (is_scalar($utr) && trim((string) $utr) !== '') {
+            $update['provider_utr'] = mb_substr(trim((string) $utr), 0, 64);
+        }
+        if (is_string($evidenceStatus) && $evidenceStatus !== '') {
+            $update['provider_evidence_status'] = mb_substr($evidenceStatus, 0, 32);
+        }
+        if ($update) {
+            RechargeOrder::whereKey($order->id)->update($update);
+        }
+    }
+
+    /** For a credited recharge whose UTR was pending: read the status again just to record the UTR. */
+    public function refreshEvidence(RechargeOrder $order): bool
+    {
+        if ($order->status !== 'paid' || $order->provider_utr || ! $order->provider_attempt_id) {
+            return false;
+        }
+        try {
+            $res = $this->gateway->getCollection($order->provider_attempt_id);
+        } catch (RoxmintUncertain|RoxmintRejected $e) {
+            $order->update(['last_reconciled_at' => now(), 'last_error' => mb_substr($e->getMessage(), 0, 250)]);
+
+            return false;
+        }
+        $order->update(['last_reconciled_at' => now()]);
+        $this->saveEvidence($order, $res['utr'] ?? null, $res['evidenceStatus'] ?? $res['evidence_status'] ?? null);
+
+        return (bool) $order->fresh()->provider_utr;
     }
 
     private function settleDeferredEvents(RechargeOrder $order): void
@@ -379,7 +460,18 @@ class RoxmintRecharges
                 }
             });
 
-        // 3. Stored webhook events that could not be processed yet.
+        // 3. Credited recharges whose UTR was still pending (e.g. GPay): fetch it, at most every 30 minutes, for 7 days.
+        RechargeOrder::where('provider', 'roxmint')->where('status', 'paid')->whereNull('provider_utr')->whereNotNull('provider_attempt_id')
+            ->where('paid_at', '>', now()->subDays(7))
+            ->where(fn ($q) => $q->whereNull('last_reconciled_at')->orWhere('last_reconciled_at', '<', now()->subMinutes(30)))
+            ->orderBy('id')->limit(200)->get()
+            ->each(function (RechargeOrder $o) use (&$stats) {
+                if ($this->refreshEvidence($o)) {
+                    $stats['roxmint_utr_filled'] = ($stats['roxmint_utr_filled'] ?? 0) + 1;
+                }
+            });
+
+        // 4. Stored webhook events that could not be processed yet.
         PaymentEvent::where('provider', 'roxmint')->whereIn('status', ['received', 'failed', 'pending_match'])
             ->where('created_at', '>', now()->subDays(7))->orderBy('id')->limit(200)->get()
             ->each(function (PaymentEvent $e) use (&$stats) {
