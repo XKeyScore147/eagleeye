@@ -2,7 +2,7 @@
 # Restart EagleEye's own processes. Other sites and aaPanel's PHP are never touched.
 #
 #   sudo /www/wwwroot/eagleeye.wtf/deploy/restart.sh            # graceful: reload PHP-FPM, recycle the queue worker
-#   sudo /www/wwwroot/eagleeye.wtf/deploy/restart.sh --config   # after editing shared/.env: rebuild cached config first
+#   sudo /www/wwwroot/eagleeye.wtf/deploy/restart.sh --config   # after editing shared/.env: rebuild cached config first (needed for .env changes)
 #   sudo /www/wwwroot/eagleeye.wtf/deploy/restart.sh --hard     # full stop/start of PHP-FPM and the worker
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 require_root
@@ -24,5 +24,6 @@ else
     reload_services
 fi
 systemctl is-active --quiet eagleeye-scheduler.timer || systemctl start eagleeye-scheduler.timer
-sleep 2
+# The worker exits on queue:restart and systemd starts it again after RestartSec; wait for that before checking.
+for _ in $(seq 1 15); do systemctl is-active --quiet eagleeye-queue.service && break; sleep 1; done
 "$KIT_DIR/health.sh" --quiet && log "Healthy."
