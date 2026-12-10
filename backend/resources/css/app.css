@@ -46,6 +46,8 @@
 @layer components {
     /* Angular clipped corner used on the login panel, balance card and featured tiles. */
     .ee-angle { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
+    /* Inner layer of an outlined angled card: 1px inside .ee-angle, so the border shows on the cut edges too. */
+    .ee-angle-in { clip-path: polygon(0 0, calc(100% - 17.6px) 0, 100% 17.6px, 100% 100%, 17.6px 100%, 0 calc(100% - 17.6px)); }
     .ee-angle-sm { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
     /* Installed app (PWA) on iPhone draws under the status bar and home indicator. */
     .ee-safe {

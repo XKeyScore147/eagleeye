@@ -3,7 +3,7 @@ import { Lock, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import CheckIcon from '@/Components/CheckIcon';
-import { Alert, EmptyState, Input, cx } from '@/Components/ui';
+import { Alert, EmptyState, Input } from '@/Components/ui';
 import { CheckSummary } from '@/types';
 
 export default function Checks({ checks, approved, status_label }: { checks: CheckSummary[]; approved: boolean; status_label: string }) {
@@ -38,14 +38,17 @@ export default function Checks({ checks, approved, status_label }: { checks: Che
                         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                             {list.map((c) => (
                                 <li key={c.slug}>
-                                    <Link href={`/checks/${c.slug}`} className={cx('group flex h-full flex-col gap-3 border border-ee-border bg-ee-surface p-5 transition-colors hover:border-ee-cyan/60', 'rounded-ee')}>
-                                        <div className="flex items-start justify-between gap-3">
-                                            <span className="flex size-10 items-center justify-center rounded-ee border border-ee-cyan/30 bg-ee-cyan/10 text-ee-cyan"><CheckIcon name={c.icon} /></span>
-                                            <span className="font-display text-lg font-semibold">{c.price.formatted}</span>
-                                        </div>
-                                        <div>
-                                            <p className="font-display font-semibold group-hover:text-ee-cyan">{c.name}</p>
-                                            <p className="mt-1 text-sm text-ee-muted">{c.description}</p>
+                                    {/* Angled card: the outer layer is the border colour, the inner layer sits 1px inside it. */}
+                                    <Link href={`/checks/${c.slug}`} className="ee-angle group block h-full bg-ee-border p-px transition-colors hover:bg-ee-cyan/60 focus-visible:bg-ee-cyan">
+                                        <div className="ee-angle-in flex h-full flex-col gap-3 bg-ee-surface p-5">
+                                            <div className="flex items-start justify-between gap-3">
+                                                <span className="flex size-10 items-center justify-center rounded-ee border border-ee-cyan/30 bg-ee-cyan/10 text-ee-cyan"><CheckIcon name={c.icon} /></span>
+                                                <span className="font-display text-lg font-semibold">{c.price.formatted}</span>
+                                            </div>
+                                            <div>
+                                                <p className="font-display font-semibold group-hover:text-ee-cyan">{c.name}</p>
+                                                <p className="mt-1 text-sm text-ee-muted">{c.description}</p>
+                                            </div>
                                         </div>
                                     </Link>
                                 </li>
