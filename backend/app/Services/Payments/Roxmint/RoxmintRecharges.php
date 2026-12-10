@@ -51,7 +51,7 @@ class RoxmintRecharges
             'currency' => 'INR',
             'status' => 'created',
             'merchant_reference' => $reference,
-            'idempotency_key' => 'ee-rch-'.Str::uuid(),
+            'idempotency_key' => (string) Str::uuid(), // plain UUID: the most widely accepted Idempotency-Key format
             'provider_request' => $body,
         ]);
         $this->initiate($order);
