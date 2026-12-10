@@ -36,9 +36,9 @@ export default function Checks({ checks, approved, status_label }: { checks: Che
                     <section key={category}>
                         <h2 className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-ee-faint">{category}</h2>
                         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            {list.map((c, i) => (
+                            {list.map((c) => (
                                 <li key={c.slug}>
-                                    <Link href={`/checks/${c.slug}`} className={cx('group flex h-full flex-col gap-3 border border-ee-border bg-ee-surface p-5 transition-colors hover:border-ee-cyan/60', i === 0 ? 'ee-angle' : 'rounded-ee')}>
+                                    <Link href={`/checks/${c.slug}`} className={cx('group flex h-full flex-col gap-3 border border-ee-border bg-ee-surface p-5 transition-colors hover:border-ee-cyan/60', 'rounded-ee')}>
                                         <div className="flex items-start justify-between gap-3">
                                             <span className="flex size-10 items-center justify-center rounded-ee border border-ee-cyan/30 bg-ee-cyan/10 text-ee-cyan"><CheckIcon name={c.icon} /></span>
                                             <span className="font-display text-lg font-semibold">{c.price.formatted}</span>
